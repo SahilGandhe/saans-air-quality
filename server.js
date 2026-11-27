@@ -227,13 +227,21 @@ const routes = {
   },
 };
 
+// Code files (html/js/css) must revalidate on every load so deploys reach
+// phones immediately; Last-Modified keeps revalidation cheap (304). Binary
+// assets (fonts/images) are content-stable and can cache for an hour.
+const LONG_CACHE = new Set(['.woff2', '.png', '.jpg', '.webp', '.svg', '.ico', '.webmanifest']);
+function cacheControl(ext) {
+  return LONG_CACHE.has(ext) ? 'public, max-age=3600' : 'no-cache';
+}
+
 function serveStatic(req, res, pathname) {
   let filePath = pathname === '/' ? '/index.html' : pathname;
   filePath = path.normalize(filePath).replace(/^(\.\.[/\\])+/, '');
   const abs = path.join(PUBLIC_DIR, filePath);
   if (!abs.startsWith(PUBLIC_DIR)) { res.writeHead(403); return res.end('forbidden'); }
-  fs.readFile(abs, (err, data) => {
-    if (err) {
+  fs.stat(abs, (stErr, st) => {
+    if (stErr || !st.isFile()) {
       // SPA fallback: unknown non-file paths render the app shell
       if (!path.extname(abs)) {
         return fs.readFile(path.join(PUBLIC_DIR, 'index.html'), (e2, html) => {
@@ -245,11 +253,21 @@ function serveStatic(req, res, pathname) {
       res.writeHead(404); return res.end('not found');
     }
     const ext = path.extname(abs).toLowerCase();
-    res.writeHead(200, {
-      'Content-Type': MIME[ext] || 'application/octet-stream',
-      'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=3600',
+    const lastMod = st.mtime.toUTCString();
+    const ims = req.headers['if-modified-since'];
+    if (ims && new Date(ims).getTime() >= Math.floor(st.mtime.getTime() / 1000) * 1000) {
+      res.writeHead(304, { 'Cache-Control': cacheControl(ext), 'Last-Modified': lastMod });
+      return res.end();
+    }
+    fs.readFile(abs, (err, data) => {
+      if (err) { res.writeHead(404); return res.end('not found'); }
+      res.writeHead(200, {
+        'Content-Type': MIME[ext] || 'application/octet-stream',
+        'Cache-Control': cacheControl(ext),
+        'Last-Modified': lastMod,
+      });
+      res.end(data);
     });
-    res.end(data);
   });
 }
 
