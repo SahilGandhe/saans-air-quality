@@ -121,7 +121,10 @@ const routes = {
     const fwd = req.headers['x-forwarded-for'];
     const hash = crypto.createHash('sha256').update(clientIp(req)).digest('hex').slice(0, 10);
     sendJson(res, 200, { ok: true, service: 'saans', time: new Date().toISOString(), ai: process.env.GEMINI_API_KEY ? 'gemini' : 'expert-fallback',
-      dbg: { ipHash: hash, xffHops: typeof fwd === 'string' ? fwd.split(',').length : 0, sockHash: crypto.createHash('sha256').update(req.socket.remoteAddress || '').digest('hex').slice(0, 10) } });
+      dbg: {
+        hopHashes: typeof fwd === 'string' ? fwd.split(',').map(h => crypto.createHash('sha256').update(h.trim()).digest('hex').slice(0, 10)) : [],
+        headerKeys: Object.keys(req.headers).sort(),
+      } });
   },
 
   async 'GET /api/geocode'(req, res, url) {
