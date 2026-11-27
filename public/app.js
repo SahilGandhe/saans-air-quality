@@ -520,10 +520,17 @@ function chatCtx() {
   };
 }
 
+function mdLite(t) {
+  return escapeHtml(t)
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/^\* /gm, '\u2022 ')
+    .replace(/\n/g, '<br>');
+}
 function addMsg(text, who) {
   const div = document.createElement('div');
   div.className = `msg ${who}`;
-  div.textContent = text;
+  if (who.includes('bot') && !who.includes('typing')) div.innerHTML = mdLite(text);
+  else div.textContent = text;
   $('#chat-thread').appendChild(div);
   $('#chat-thread').scrollTop = $('#chat-thread').scrollHeight;
   return div;
