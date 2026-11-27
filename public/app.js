@@ -262,12 +262,12 @@ function renderAll() {
 
 /* ---------------- profiles ---------------- */
 const PROFILES = [
-  { id: 'family', icon: '👪', label: 'Family with kids' },
-  { id: 'elderly', icon: '🧓', label: 'Elderly at home' },
-  { id: 'asthma', icon: '🫁', label: 'Asthma / respiratory' },
-  { id: 'outdoor-worker', icon: '👷', label: 'Outdoor worker' },
-  { id: 'fitness', icon: '🏃', label: 'Fitness enthusiast' },
-  { id: 'general', icon: '🙂', label: 'Just me' },
+  { id: 'family', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="7" r="3"/><path d="M3.5 20c.3-3.3 2.6-5 5.5-5s5.2 1.7 5.5 5"/><circle cx="17.5" cy="9.5" r="2"/><path d="M14.8 20c.2-2.5 1.3-3.8 2.7-3.8s2.5 1.3 2.7 3.8"/></svg>', label: 'Family with kids' },
+  { id: 'elderly', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="5" r="2.5"/><path d="M10 8.5V15l-2.5 5.5"/><path d="M10 8.5c2 0 3.2 1.3 3.7 3.2"/><path d="M10 11.5h3.6"/><path d="M17.5 8.8c1 0 1.6.7 1.6 1.7v7"/></svg>', label: 'Elderly at home' },
+  { id: 'asthma', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v4.5"/><path d="M8.2 9.3c.4-.4 1-.4 1.4.1.3.4.4 1 .4 1.6v6c0 1.5-1 2.5-2.4 2.5-1.6 0-2.6-1.6-2.6-3.9 0-2.8 1.4-5.3 3.2-6.3z"/><path d="M15.8 9.3c-.4-.4-1-.4-1.4.1-.3.4-.4 1-.4 1.6v6c0 1.5 1 2.5 2.4 2.5 1.6 0 2.6-1.6 2.6-3.9 0-2.8-1.4-5.3-3.2-6.3z"/></svg>', label: 'Asthma / respiratory' },
+  { id: 'outdoor-worker', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 15a7 7 0 0 1 14 0"/><path d="M10 8.3V12"/><path d="M14 8.3V12"/><path d="M3.5 15h17"/><path d="M4.5 18h15"/></svg>', label: 'Outdoor worker' },
+  { id: 'fitness', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="15" cy="5" r="2"/><path d="M8.5 20l2.5-4.5-2-3 3.5-3.5 3 2.5 3 .5"/><path d="M12.5 9 9 8l-2.5 3"/><path d="M11 15.5 7 16l-1.5 4"/></svg>', label: 'Fitness enthusiast' },
+  { id: 'general', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="7.5" r="3"/><path d="M6 20c.5-3.6 2.9-5.5 6-5.5s5.5 1.9 6 5.5"/></svg>', label: 'Just me' },
 ];
 const PROFILE_LABELS = Object.fromEntries(PROFILES.map(p => [p.id, p.label]));
 

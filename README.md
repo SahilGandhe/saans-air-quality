@@ -4,6 +4,18 @@
 
 Saans (साँस, "breath") is a GenAI-powered assistant that helps families and communities navigate severe winter smog and urban air pollution. It suggests low-emission daily routines, indoor air-quality hacks and sustainable alternatives tailored to the user's location and lifestyle — and every suggestion explains the **direct impact** of the choice, in numbers.
 
+## Brand identity
+
+Official brand assets live in `public/brand/`:
+
+- `mark.svg` - the wind mark (currentColor, for inline use)
+- `mark-tile.svg` - the mark on the official gradient tile
+- `logo-dark.svg` / `logo-light.svg` - full lockups for dark and light backgrounds
+- `icon-192.png`, `icon-512.png`, `icon-512-maskable.png`, `apple-touch-icon.png` - app icons
+- `og-cover.png` - 1200x630 social share card
+
+Palette: tile gradient `#7DD3FC -> #34D399` (sky to emerald - clean air), ink `#06202F`, base `#0B1220`, text `#F2F6FF` / muted `#8FA3C8`. Tagline: **Breathe easy. Live smart.** Typeface: Outfit (self-hosted, no CDN).
+
 ## What it does
 
 - **Live Indian AQI dashboard** — real pollutant concentrations (PM2.5, PM10, NO₂, SO₂, O₃, CO) converted to the official **CPCB National AQI** with per-pollutant sub-indices and the dominant pollutant. The whole UI (theme, particles, gauge) breathes with the live AQI.

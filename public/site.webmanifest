@@ -1,0 +1,14 @@
+{
+  "name": "Saans | Breathe easy. Live smart.",
+  "short_name": "Saans",
+  "description": "GenAI urban air-quality companion: live Indian AQI, low-smog day planning, indoor air hacks and the real impact of every choice.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0B1220",
+  "theme_color": "#0B1220",
+  "icons": [
+    { "src": "/brand/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/brand/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/brand/icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

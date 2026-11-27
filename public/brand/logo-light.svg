@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 64" fill="none">
+  <defs>
+    <linearGradient id="saans-tile-l" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#38BDF8"/>
+      <stop offset="1" stop-color="#10B981"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#saans-tile-l)"/>
+  <g stroke="#06202F" stroke-width="5" stroke-linecap="round">
+    <path d="M16 25h24a7 7 0 1 0-7-7"/>
+    <path d="M16 33h32a7.5 7.5 0 1 1-7.5 7.5"/>
+    <path d="M16 41h18"/>
+  </g>
+  <text x="78" y="34" font-family="Outfit, system-ui, sans-serif" font-weight="700" font-size="26" fill="#0B1220">Saans</text>
+  <text x="78" y="50" font-family="Outfit, system-ui, sans-serif" font-weight="500" font-size="10" letter-spacing="1.6" fill="#3D4E6B">BREATHE EASY. LIVE SMART.</text>
+</svg>

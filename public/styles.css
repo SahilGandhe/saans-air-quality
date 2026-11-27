@@ -60,11 +60,13 @@ body {
 }
 .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--text); }
 .brand-mark {
-  font-size: 1.05rem; font-weight: 700; color: #06202f;
+  display: grid; place-items: center;
+  color: #06202f;
   background: linear-gradient(135deg, var(--aq-color), var(--accent));
-  border-radius: 12px; padding: 6px 10px;
+  border-radius: 12px; padding: 7px 8px;
   transition: background 1.2s ease;
 }
+.brand-mark svg { width: 26px; height: 26px; display: block; }
 .brand-name { display: block; font-weight: 700; font-size: 1.1rem; letter-spacing: 0.2px; line-height: 1.1; }
 .brand-tag { display: block; font-size: 0.68rem; color: var(--muted); letter-spacing: 0.4px; text-transform: uppercase; }
 .topnav { display: none; gap: 4px; margin-left: auto; }
@@ -303,3 +305,4 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
 /* hidden must always win over display rules */
 [hidden] { display: none !important; }
+.profile-opt svg { width: 18px; height: 18px; vertical-align: -3px; margin-right: 2px; }
