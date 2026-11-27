@@ -45,10 +45,30 @@ test/              node:test unit + API tests (19 assertions)
 
 ## Security
 
-- Strict CSP, `X-Frame-Options: DENY`, `nosniff`, referrer & permissions policies
-- Per-IP rate limits on chat and pledge writes; 32 KB body cap
-- All user input length-capped and sanitized server-side; Gemini key lives only in server env
-- No inline scripts/styles beyond CSP allowances; no third-party JS
+- Strict CSP (`default-src 'self'`, `frame-ancestors 'none'`, `object-src 'none'`), `X-Frame-Options: DENY`, `nosniff`, referrer & permissions policies
+- Per-IP rate limits (X-Forwarded-For aware) on all API routes: 120/10min reads, 20/10min chat, 10/10min pledges
+- 32 KB request body cap; 30s request / 10s header timeouts against slow-connection abuse
+- All user input length-capped, type-checked and sanitized server-side; Gemini key lives only in server env, never in the repo or the client
+- No inline scripts, no third-party JS, zero npm dependencies (auditable, no supply-chain surface)
+
+### Security audit (Nov 27, 2026)
+
+Scope: frontend, Node API server, data layer, configuration and deployment. Method: manual review plus adversarial smoke tests (path traversal, malformed/oversized bodies, XSS payloads, rate-limit and header checks). No system is ever 100% secure; findings below are what this review verified.
+
+| Severity | Area | Finding | Status |
+|---|---|---|---|
+| High | XSS | External strings (geocoder place names) injected via `innerHTML` | Fixed: HTML-escaped at insertion; chat renders via `textContent` only |
+| High | Rate limiting | Behind Railway's proxy all clients shared one socket IP, making limits global | Fixed: limits key on first `X-Forwarded-For` hop |
+| Medium | Rate limiting | Data-proxy GET routes were unlimited (upstream abuse vector) | Fixed: 120 req/10 min per IP |
+| Medium | Headers | CSP lacked `frame-ancestors` / `object-src` | Fixed: added |
+| Medium | DoS | No request/header timeouts (slow-loris class) | Fixed: 30s request, 10s headers |
+| Low | Error leakage | Verified: upstream failures return a generic 502 with no stack or key material | Pass |
+| Low | Path traversal | Verified: normalized paths confined to `public/`; traversal attempts return 404 | Pass |
+| Low | Secrets | Verified: no keys in code or git history; `.env` ignored; key only in host env | Pass |
+| Low | Injection | No SQL/NoSQL (no database); pledge store is a JSON file with atomic writes, values sanitized | Pass |
+| Low | Dependencies | Zero npm dependencies - no third-party packages to audit | Pass |
+
+Known accepted risks: CSP keeps `style-src 'unsafe-inline'` because the AQI theme engine sets CSS variables through `el.style`; script-src remains strict `'self'`. Rate limits are per-IP and can be bypassed with rotating IPs; sufficient for this app's abuse profile.
 
 ## Accessibility
 

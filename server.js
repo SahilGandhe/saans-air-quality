@@ -39,8 +39,10 @@ function securityHeaders(res) {
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Permissions-Policy', 'geolocation=(self), camera=(), microphone=()');
+  // style-src keeps 'unsafe-inline' because the AQI theme sets CSS variables
+  // via el.style; script-src stays strict 'self' (no inline scripts, no eval).
   res.setHeader('Content-Security-Policy',
-    "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; font-src 'self'; base-uri 'self'; form-action 'self'");
+    "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; font-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'");
 }
 
 function sendJson(res, status, obj) {
@@ -79,6 +81,14 @@ function rateLimit(key, limit, windowMs) {
 const isNum = v => typeof v === 'number' && Number.isFinite(v);
 const clampStr = (s, n) => String(s == null ? '' : s).slice(0, n);
 
+// Client IP: behind Railway's single trusted proxy the socket address is the
+// proxy itself, so take the first X-Forwarded-For hop when present.
+function clientIp(req) {
+  const fwd = req.headers['x-forwarded-for'];
+  if (typeof fwd === 'string' && fwd.length) return fwd.split(',')[0].trim().slice(0, 64);
+  return req.socket.remoteAddress || 'unknown';
+}
+
 // --- pledges store (JSON file, atomic writes) ---
 function loadPledges() {
   try { return JSON.parse(fs.readFileSync(PLEDGES_FILE, 'utf8')); }
@@ -99,6 +109,9 @@ const routes = {
   },
 
   async 'GET /api/geocode'(req, res, url) {
+    if (!rateLimit(`get:${clientIp(req)}`, 120, 10 * 60 * 1000)) {
+      return sendJson(res, 429, { error: 'Too many requests - please try again in a few minutes.' });
+    }
     const q = clampStr(url.searchParams.get('q'), 60).trim();
     if (q.length < 2) return sendJson(res, 400, { error: 'query too short' });
     const results = await geocode(q);
@@ -106,6 +119,9 @@ const routes = {
   },
 
   async 'GET /api/reverse'(req, res, url) {
+    if (!rateLimit(`get:${clientIp(req)}`, 120, 10 * 60 * 1000)) {
+      return sendJson(res, 429, { error: 'Too many requests - please try again in a few minutes.' });
+    }
     const lat = Number(url.searchParams.get('lat'));
     const lon = Number(url.searchParams.get('lon'));
     if (!isNum(lat) || !isNum(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
@@ -116,6 +132,9 @@ const routes = {
   },
 
   async 'GET /api/aqi'(req, res, url) {
+    if (!rateLimit(`get:${clientIp(req)}`, 120, 10 * 60 * 1000)) {
+      return sendJson(res, 429, { error: 'Too many requests - please try again in a few minutes.' });
+    }
     const lat = Number(url.searchParams.get('lat'));
     const lon = Number(url.searchParams.get('lon'));
     if (!isNum(lat) || !isNum(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
@@ -126,8 +145,7 @@ const routes = {
   },
 
   async 'POST /api/chat'(req, res) {
-    const ip = req.socket.remoteAddress || 'unknown';
-    if (!rateLimit(`chat:${ip}`, 20, 10 * 60 * 1000)) {
+    if (!rateLimit(`chat:${clientIp(req)}`, 20, 10 * 60 * 1000)) {
       return sendJson(res, 429, { error: 'Too many questions for now - please try again in a few minutes.' });
     }
     let body;
@@ -175,8 +193,7 @@ const routes = {
   },
 
   async 'POST /api/pledge'(req, res) {
-    const ip = req.socket.remoteAddress || 'unknown';
-    if (!rateLimit(`pledge:${ip}`, 10, 10 * 60 * 1000)) {
+    if (!rateLimit(`pledge:${clientIp(req)}`, 10, 10 * 60 * 1000)) {
       return sendJson(res, 429, { error: 'Slow down - try again in a few minutes.' });
     }
     let body;
@@ -237,6 +254,11 @@ const server = http.createServer(async (req, res) => {
     if (!res.headersSent) sendJson(res, 502, { error: 'Upstream data hiccup - please retry in a moment.' });
   }
 });
+
+// Slow-connection abuse protection: drop requests that stall.
+server.requestTimeout = 30_000;
+server.headersTimeout = 10_000;
+server.keepAliveTimeout = 65_000;
 
 if (require.main === module) {
   server.listen(PORT, () => console.log(`Saans listening on :${PORT}`));
