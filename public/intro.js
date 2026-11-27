@@ -19,11 +19,9 @@ function armSkip(ov,tl){ov.addEventListener('click',()=>{tl.forEach(clearTimeout
 
 (function(){
   const ov=document.getElementById('intro-ov');
-  let seen=false, reduced=false;
-  try{seen=!!sessionStorage.getItem('saans-intro-seen');}catch(e){}
+  let reduced=false;
   try{reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;}catch(e){}
-  if(seen||reduced){ov.remove();return;}
-  try{sessionStorage.setItem('saans-intro-seen','1');}catch(e){}
+  if(reduced){ov.remove();return;}
   const letters=buildTag(ov);
   const logo=ov.querySelector('.intro-logo');
   const svg=ov.querySelector('#intro-mark');
