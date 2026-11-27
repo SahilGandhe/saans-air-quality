@@ -138,6 +138,7 @@ $('#city-search').addEventListener('input', e => {
       const { results } = await api(`/api/geocode?q=${encodeURIComponent(q)}`);
       const ul = $('#city-results');
       ul.innerHTML = '';
+      ul.scrollTop = 0;
       for (const r of results) {
         const li = document.createElement('li');
         li.setAttribute('role', 'option');

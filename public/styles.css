@@ -276,7 +276,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .modal-card { width: 100%; max-width: 430px; background: var(--bg-2); border: 1px solid var(--card-border); border-radius: 20px; padding: 22px; display: grid; gap: 14px; box-shadow: var(--shadow); }
 .modal-card h2 { font-size: 1.1rem; }
 .loc-search input { width: 100%; font: inherit; color: var(--text); background: rgba(148,178,255,.05); border: 1px solid var(--card-border); border-radius: 12px; padding: 12px 14px; }
-.city-results { list-style: none; display: grid; gap: 4px; max-height: 220px; overflow-y: auto; }
+.city-results { list-style: none; display: grid; gap: 4px; max-height: 302px; overflow-y: auto; }
 .city-results li { padding: 10px 12px; border-radius: 10px; cursor: pointer; font-size: 0.9rem; }
 .city-results li:hover, .city-results li[aria-selected="true"] { background: var(--aq-soft); }
 .city-results .c-region { color: var(--muted); font-size: 0.76rem; margin-left: 6px; }
