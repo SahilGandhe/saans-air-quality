@@ -117,7 +117,11 @@ const PLEDGE_TYPES = ['no-burn', 'metro-over-car', 'carpool', 'walk-short-trips'
 
 const routes = {
   async 'GET /api/health'(req, res) {
-    sendJson(res, 200, { ok: true, service: 'saans', time: new Date().toISOString(), ai: process.env.GEMINI_API_KEY ? 'gemini' : 'expert-fallback' });
+    // TEMP DEBUG: hashed ip-derivation probe (removed after rate-limit fix)
+    const fwd = req.headers['x-forwarded-for'];
+    const hash = crypto.createHash('sha256').update(clientIp(req)).digest('hex').slice(0, 10);
+    sendJson(res, 200, { ok: true, service: 'saans', time: new Date().toISOString(), ai: process.env.GEMINI_API_KEY ? 'gemini' : 'expert-fallback',
+      dbg: { ipHash: hash, xffHops: typeof fwd === 'string' ? fwd.split(',').length : 0, sockHash: crypto.createHash('sha256').update(req.socket.remoteAddress || '').digest('hex').slice(0, 10) } });
   },
 
   async 'GET /api/geocode'(req, res, url) {
