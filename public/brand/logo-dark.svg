@@ -1,16 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 64" fill="none">
-  <defs>
-    <linearGradient id="saans-tile-d" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#7DD3FC"/>
-      <stop offset="1" stop-color="#34D399"/>
-    </linearGradient>
-  </defs>
-  <rect width="64" height="64" rx="14" fill="url(#saans-tile-d)"/>
-  <g stroke="#06202F" stroke-width="5" stroke-linecap="round">
-    <path d="M16 25h24a7 7 0 1 0-7-7"/>
-    <path d="M16 33h32a7.5 7.5 0 1 1-7.5 7.5"/>
-    <path d="M16 41h18"/>
-  </g>
-  <text x="78" y="34" font-family="Outfit, system-ui, sans-serif" font-weight="700" font-size="26" fill="#F2F6FF">Saans</text>
-  <text x="78" y="50" font-family="Outfit, system-ui, sans-serif" font-weight="500" font-size="10" letter-spacing="1.6" fill="#8FA3C8">BREATHE EASY. LIVE SMART.</text>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 64" fill="none"><defs><linearGradient id="saans-tile-logo-dark" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#7DD3FC"/><stop offset="1" stop-color="#34D399"/></linearGradient></defs><rect width="64" height="64" rx="14" fill="url(#saans-tile-logo-dark)"/><path fill="#06202F" d="M23 7 C29 7 32.5 9 34.5 12 C35.2 13.4 35.6 14.7 35.8 16 L39.3 19.6 C39.9 20.4 39.4 21.2 38.5 21.5 L36.4 22.2 C36.8 22.8 36.9 23.4 36.5 24.1 C37.1 24.7 37.3 25.4 37 26.2 C36.5 28 34.9 29.4 33 30 C32.4 32 32.2 35 32.5 38 L33 43.5 C37 45.5 42 48.5 45 52.5 C46.2 54.5 47 57 47.2 60 L8.8 60 C9 57 9.8 54.5 11 52.5 C14 48.5 19 45.5 23 43.5 L23.3 38.5 C21.5 36.8 20 34.2 19.2 31 C16.8 26 15.8 19 17.8 13.5 C19.3 9.3 20.8 7 23 7 Z"/><g stroke="#06202F" stroke-width="2.4" stroke-linecap="round" fill="none"><path d="M40.5 22.5 C45 21 50 21 54.5 22.8"/><path d="M40.5 25.6 C46 25.6 51 26.3 56 28.2"/><path d="M40.5 28.7 C45 30 50 30.5 53.5 30"/></g><text x="78" y="34" font-family="Outfit, system-ui, sans-serif" font-weight="700" font-size="26" fill="#F2F6FF">Saans</text><text x="78" y="50" font-family="Outfit, system-ui, sans-serif" font-weight="500" font-size="10" letter-spacing="1.6" fill="#8FA3C8">BREATHE EASY. LIVE SMART.</text></svg>
