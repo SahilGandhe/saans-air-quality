@@ -85,7 +85,7 @@ body {
 .topnav ~ .location-pill { margin-left: 10px; }
 
 /* ---------- cards & views ---------- */
-.view { display: grid; gap: 16px; animation: view-in .45s ease both; padding-top: 6px; }
+.view { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; animation: view-in .45s ease both; padding-top: 6px; }
 @keyframes view-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 .view-title { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.3px; }
 .card {
