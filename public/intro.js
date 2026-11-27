@@ -15,7 +15,6 @@ function settle(ov){
   hm.animate([{transform:'scale(.6)',opacity:.3},{transform:'scale(1.12)',opacity:1,offset:.7},{transform:'scale(1)'}],{duration:460,delay:400,easing:'cubic-bezier(.3,1.3,.5,1)',fill:'backwards'});
   setTimeout(()=>ov.remove(),640);
 }
-function armSkip(ov,tl){ov.addEventListener('click',()=>{tl.forEach(clearTimeout);settle(ov);},{once:true});}
 
 (function(){
   const ov=document.getElementById('intro-ov');
@@ -84,5 +83,4 @@ function armSkip(ov,tl){ov.addEventListener('click',()=>{tl.forEach(clearTimeout
   const tl=[];
   requestAnimationFrame(frame);
   tl.push(setTimeout(()=>settle(ov),END+100)); // safety
-  armSkip(ov,tl);
 })();
