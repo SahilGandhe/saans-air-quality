@@ -83,15 +83,15 @@ function rateLimit(key, limit, windowMs) {
 const isNum = v => typeof v === 'number' && Number.isFinite(v);
 const clampStr = (s, n) => String(s == null ? '' : s).slice(0, n);
 
-// Client IP: Railway's edge proxy APPENDS the true client IP as the last
-// X-Forwarded-For hop. Earlier hops are client-controlled and spoofable, so
-// never trust the first hop for rate limiting.
+// Client IP on Railway: the edge OVERWRITES any client-supplied
+// X-Forwarded-For with [real client IP, rotating internal hop] and also sets
+// X-Real-IP. Verified live: the first hop is stable per client and immune to
+// XFF spoofing; the last hop rotates per request and must never be used.
 function clientIp(req) {
+  const real = req.headers['x-real-ip'];
+  if (typeof real === 'string' && real.trim()) return real.trim().slice(0, 64);
   const fwd = req.headers['x-forwarded-for'];
-  if (typeof fwd === 'string' && fwd.length) {
-    const hops = fwd.split(',').map(h => h.trim()).filter(Boolean);
-    if (hops.length) return hops[hops.length - 1].slice(0, 64);
-  }
+  if (typeof fwd === 'string' && fwd.length) return fwd.split(',')[0].trim().slice(0, 64);
   return req.socket.remoteAddress || 'unknown';
 }
 
@@ -117,14 +117,7 @@ const PLEDGE_TYPES = ['no-burn', 'metro-over-car', 'carpool', 'walk-short-trips'
 
 const routes = {
   async 'GET /api/health'(req, res) {
-    // TEMP DEBUG: hashed ip-derivation probe (removed after rate-limit fix)
-    const fwd = req.headers['x-forwarded-for'];
-    const hash = crypto.createHash('sha256').update(clientIp(req)).digest('hex').slice(0, 10);
-    sendJson(res, 200, { ok: true, service: 'saans', time: new Date().toISOString(), ai: process.env.GEMINI_API_KEY ? 'gemini' : 'expert-fallback',
-      dbg: {
-        hopHashes: typeof fwd === 'string' ? fwd.split(',').map(h => crypto.createHash('sha256').update(h.trim()).digest('hex').slice(0, 10)) : [],
-        headerKeys: Object.keys(req.headers).sort(),
-      } });
+    sendJson(res, 200, { ok: true, service: 'saans', time: new Date().toISOString(), ai: process.env.GEMINI_API_KEY ? 'gemini' : 'expert-fallback' });
   },
 
   async 'GET /api/geocode'(req, res, url) {
