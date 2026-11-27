@@ -304,3 +304,30 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 /* hidden must always win over display rules */
 [hidden] { display: none !important; }
 .profile-opt svg { width: 18px; height: 18px; vertical-align: -3px; margin-right: 2px; }
+
+/* ---------- retry button (AQI load failure) ---------- */
+.retry-btn { font: inherit; font-size: 0.8rem; font-weight: 700; color: #070d18; background: var(--aq-color, #8FE3C0); border: 0; border-radius: 999px; padding: 5px 14px; margin-left: 8px; cursor: pointer; }
+.retry-btn:disabled { opacity: 0.6; cursor: default; }
+
+/* ---------- mobile week-ahead fixes ---------- */
+@media (max-width: 560px) {
+  .week-row { grid-auto-columns: 88px; gap: 8px; margin-right: -16px; padding-right: 16px;
+    -webkit-mask-image: linear-gradient(to right, #000 82%, transparent 100%);
+    mask-image: linear-gradient(to right, #000 82%, transparent 100%); }
+  .day-card { padding: 10px 6px; }
+  .day-aqi { font-size: 1.28rem; }
+  .day-cat { font-size: 0.66rem; }
+  .day-range { font-size: 0.62rem; }
+}
+
+/* ---------- intro animation (once per session) ---------- */
+#intro-ov{position:fixed;inset:0;z-index:9999;background:#070d18;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer}
+#intro-ov .intro-logo{width:150px;will-change:transform}
+#intro-ov .intro-logo svg{width:100%;height:auto;display:block}
+#intro-ov .intro-tag{margin-top:18px;font-family:'Outfit',sans-serif;font-weight:700;font-size:1.15rem;color:#8FE3C0;display:flex}
+#intro-ov .intro-tag span{opacity:0;display:inline-block;white-space:pre}
+#intro-ov .intro-skip{position:absolute;bottom:26px;font-family:'Outfit',sans-serif;font-size:.72rem;color:rgba(148,178,255,.4);letter-spacing:.08em}
+#intro-ov .intro-glow{position:absolute;width:220px;height:220px;border-radius:50%;background:radial-gradient(circle,rgba(143,227,192,.16),transparent 65%);opacity:0}
+#intro-cv{position:absolute;inset:0;width:100%;height:100%}
+
+.intro-off #intro-ov{display:none}

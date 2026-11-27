@@ -155,14 +155,60 @@ async function setPlace(place) {
 }
 
 /* ---------------- AQI load + render ---------------- */
+const AQI_CACHE_KEY = 'saans-aqi-cache';
+
+function saveAqiCache(data) {
+  try { localStorage.setItem(AQI_CACHE_KEY, JSON.stringify({ place: state.place, data, at: Date.now() })); } catch { /* full/blocked */ }
+}
+
+function readAqiCache() {
+  try {
+    const c = JSON.parse(localStorage.getItem(AQI_CACHE_KEY) || 'null');
+    if (c && c.data && c.place && state.place &&
+        Math.abs(c.place.lat - state.place.lat) < 0.5 && Math.abs(c.place.lon - state.place.lon) < 0.5) return c;
+  } catch { /* ignore */ }
+  return null;
+}
+
+function addRetryButton(el) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'retry-btn';
+  b.textContent = 'Retry now';
+  b.addEventListener('click', () => { b.disabled = true; b.textContent = 'Retrying…'; refreshAqi(); });
+  el.appendChild(b);
+}
+
 async function refreshAqi() {
   if (!state.place) return;
-  try {
-    const data = await api(`/api/aqi?lat=${state.place.lat}&lon=${state.place.lon}`);
-    state.aqi = data;
-    renderAll();
-  } catch (e) {
-    $('#aqi-summary').textContent = 'Live data hiccup - retrying shortly. ' + (e.message || '');
+  const MAX_TRIES = 3;
+  for (let attempt = 1; attempt <= MAX_TRIES; attempt++) {
+    try {
+      const data = await api(`/api/aqi?lat=${state.place.lat}&lon=${state.place.lon}`);
+      state.aqi = data;
+      saveAqiCache(data);
+      renderAll();
+      return;
+    } catch (e) {
+      if (attempt < MAX_TRIES) {
+        $('#aqi-summary').textContent = `Live data hiccup - retrying (${attempt} of ${MAX_TRIES - 1})…`;
+        await new Promise(r => setTimeout(r, 1200 * attempt));
+        continue;
+      }
+      const cached = readAqiCache();
+      if (cached) {
+        state.aqi = cached.data;
+        renderAll();
+        const when = new Date(cached.at).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+        const el = $('#aqi-summary');
+        el.textContent = `Live refresh failed - showing last known air from ${when}. `;
+        addRetryButton(el);
+      } else {
+        const el = $('#aqi-summary');
+        el.textContent = 'Could not load live air data right now. ';
+        addRetryButton(el);
+      }
+    }
   }
 }
 
@@ -545,6 +591,9 @@ $('#chat-form').addEventListener('submit', async e => {
   addMsg(text, 'user');
   state.chatHistory.push({ role: 'user', text });
   const typing = addMsg('Reading today\'s air…', 'bot typing');
+  const slowTimer = setTimeout(() => {
+    if (typing.isConnected) typing.textContent = 'Still thinking - tuning this to your live air…';
+  }, 8000);
   $('#chat-send').disabled = true;
   try {
     const data = await api('/api/chat', {
@@ -564,6 +613,7 @@ $('#chat-form').addEventListener('submit', async e => {
     typing.remove();
     addMsg(err.message || 'The assistant hiccuped - please retry.', 'bot');
   } finally {
+    clearTimeout(slowTimer);
     $('#chat-send').disabled = false;
     $('#chat-input').focus();
   }

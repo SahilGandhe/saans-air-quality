@@ -19,6 +19,7 @@ const PORT = process.env.PORT || 3000;
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const DATA_DIR = path.join(__dirname, 'data');
 const PLEDGES_FILE = path.join(DATA_DIR, 'pledges.json');
+const PLEDGES_SEED_FILE = path.join(DATA_DIR, 'pledges.seed.json');
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -35,6 +36,7 @@ const MIME = {
 };
 
 function securityHeaders(res) {
+  res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
@@ -81,18 +83,28 @@ function rateLimit(key, limit, windowMs) {
 const isNum = v => typeof v === 'number' && Number.isFinite(v);
 const clampStr = (s, n) => String(s == null ? '' : s).slice(0, n);
 
-// Client IP: behind Railway's single trusted proxy the socket address is the
-// proxy itself, so take the first X-Forwarded-For hop when present.
+// Client IP: Railway's edge proxy APPENDS the true client IP as the last
+// X-Forwarded-For hop. Earlier hops are client-controlled and spoofable, so
+// never trust the first hop for rate limiting.
 function clientIp(req) {
   const fwd = req.headers['x-forwarded-for'];
-  if (typeof fwd === 'string' && fwd.length) return fwd.split(',')[0].trim().slice(0, 64);
+  if (typeof fwd === 'string' && fwd.length) {
+    const hops = fwd.split(',').map(h => h.trim()).filter(Boolean);
+    if (hops.length) return hops[hops.length - 1].slice(0, 64);
+  }
   return req.socket.remoteAddress || 'unknown';
 }
 
 // --- pledges store (JSON file, atomic writes) ---
+// On a fresh deploy the runtime file does not exist yet (ephemeral disk), so
+// fall back to the committed seed: the project team's own pledges. Real
+// pledges append on top and are kept until the next redeploy.
 function loadPledges() {
   try { return JSON.parse(fs.readFileSync(PLEDGES_FILE, 'utf8')); }
-  catch { return { pledges: [] }; }
+  catch {
+    try { return JSON.parse(fs.readFileSync(PLEDGES_SEED_FILE, 'utf8')); }
+    catch { return { pledges: [] }; }
+  }
 }
 function savePledges(store) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
