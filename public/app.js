@@ -519,12 +519,17 @@ function buildPlan() {
   for (const it of items) {
     const li = document.createElement('li');
     li.className = 'plan-item';
+    const clash = it.bestH.hour !== it.a.usual && it.usualAqi != null && it.bestH.aqi > it.usualAqi;
     const moveLine = it.bestH.hour === it.a.usual
       ? `Your usual ${hLabel(it.a.usual)} is already today's cleanest slot for this - keep it.`
-      : `Shifted from your usual ${hLabel(it.a.usual)} (AQI ${it.usualAqi ?? '?'}) to ${hLabel(it.bestH.hour)} (AQI ${it.bestH.aqi}).`;
-    const impact = it.saved != null && it.saved > 0.5
-      ? `You breathe in about <strong>${it.saved.toFixed(0)} µg less PM2.5</strong> with this one move.`
-      : 'Exposure stays low either way today.';
+      : clash
+        ? `Your usual ${hLabel(it.a.usual)} clashes with another pick, so this moves to the next cleanest slot (AQI ${it.bestH.aqi}).`
+        : `Shifted from your usual ${hLabel(it.a.usual)} (AQI ${it.usualAqi ?? '?'}) to ${hLabel(it.bestH.hour)} (AQI ${it.bestH.aqi}).`;
+    const impact = clash
+      ? ''
+      : it.saved != null && it.saved > 0.5
+        ? `You breathe in about <strong>${it.saved.toFixed(0)} µg less PM2.5</strong> with this one move.`
+        : 'Exposure stays low either way today.';
     li.innerHTML = `
       <div class="plan-time">${hLabel(it.bestH.hour)}</div>
       <div><h3>${it.a.name}</h3><p>${moveLine} ${impact}</p></div>`;
