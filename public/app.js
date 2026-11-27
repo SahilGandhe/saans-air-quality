@@ -32,7 +32,12 @@ function catInfo(aqi) {
 }
 
 async function api(path, opts) {
-  const res = await fetch(path, opts);
+  let res;
+  try {
+    res = await fetch(path, opts);
+  } catch {
+    throw new Error('Network hiccup - check your connection and try again.');
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
   return data;
@@ -526,7 +531,13 @@ function buildPlan() {
   $('#plan-result-card').hidden = false;
   $('#plan-result-card').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
-$('#build-day').addEventListener('click', buildPlan);
+$('#build-day').addEventListener('click', () => {
+  if (!document.querySelector('.activity-opt[aria-pressed="true"]')) {
+    alert('Pick at least one activity first, then build your day.');
+    return;
+  }
+  buildPlan();
+});
 
 /* ---------------- chat ---------------- */
 const QUICK = [
@@ -660,7 +671,7 @@ function renderModeSelects() {
 }
 
 function calcImpact() {
-  const km = Math.max(0, Number($('#calc-km').value) || 0);
+  const km = Math.min(500, Math.max(0, Number($('#calc-km').value) || 0));
   const from = MODES[$('#calc-from').value], to = MODES[$('#calc-to').value];
   const box = $('#calc-result');
   if (!km || !from || !to || from === to) { box.innerHTML = '<p class="calc-line">Pick two different modes and a distance.</p>'; return; }
