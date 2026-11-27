@@ -1,0 +1,14 @@
+{
+  "name": "saans-air-quality-assistant",
+  "version": "1.0.0",
+  "description": "Saans - GenAI-powered Urban Air Quality Assistant for families and communities (PromptWars Virtual Challenge 06)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/aqi.test.js test/expert.test.js test/server.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT"
+}

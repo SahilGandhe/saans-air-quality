@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="Saans - a GenAI air-quality companion that helps families and communities through winter smog: live AQI, low-emission daily routines, indoor air hacks and the real impact of every choice.">
+  <meta name="theme-color" content="#0b1220">
+  <title>Saans - Urban Air Quality Assistant</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <canvas id="sky-particles" aria-hidden="true"></canvas>
+  <div class="app-shell">
+
+    <header class="topbar">
+      <a class="brand" href="#/home" aria-label="Saans home">
+        <span class="brand-mark" aria-hidden="true">साँस</span>
+        <span class="brand-text">
+          <span class="brand-name">Saans</span>
+          <span class="brand-tag">Urban Air Quality Assistant</span>
+        </span>
+      </a>
+      <nav class="topnav" aria-label="Primary">
+        <a href="#/home" data-nav="home" aria-current="page">Today</a>
+        <a href="#/plan" data-nav="plan">Plan My Day</a>
+        <a href="#/ask" data-nav="ask">Ask Saans</a>
+        <a href="#/indoor" data-nav="indoor">Indoor Air</a>
+        <a href="#/impact" data-nav="impact">Impact</a>
+      </nav>
+      <button id="location-pill" class="location-pill" type="button" aria-label="Change location">
+        <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>
+        <span id="location-name">Locating…</span>
+      </button>
+    </header>
+
+    <main id="main" role="main">
+
+      <!-- ============ TODAY ============ -->
+      <section id="view-home" class="view" aria-labelledby="home-heading">
+        <div class="hero-grid">
+          <div class="card hero-card">
+            <h1 id="home-heading" class="sr-only">Today's air quality</h1>
+            <div class="gauge-wrap">
+              <svg id="aqi-gauge" viewBox="0 0 220 220" role="img" aria-label="Current air quality index">
+                <circle class="gauge-track" cx="110" cy="110" r="92"/>
+                <circle class="gauge-fill" id="gauge-fill" cx="110" cy="110" r="92"/>
+              </svg>
+              <div class="gauge-center">
+                <div class="gauge-number" id="aqi-number">–</div>
+                <div class="gauge-label">Indian AQI</div>
+              </div>
+            </div>
+            <div class="hero-meta">
+              <span id="aqi-category" class="category-chip">–</span>
+              <p id="aqi-summary" class="hero-summary">Reading the sky…</p>
+              <p class="hero-sub"><span id="aqi-dominant"></span> <span id="aqi-updated"></span></p>
+            </div>
+          </div>
+
+          <div class="card profile-card">
+            <h2>Who's breathing today?</h2>
+            <p class="card-sub">Guidance tunes itself to your household.</p>
+            <div class="profile-grid" id="profile-grid" role="radiogroup" aria-label="Household profile"></div>
+            <p id="profile-advice" class="profile-advice"></p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>Next 24 hours</h2>
+            <div class="window-chips">
+              <span class="win-chip win-best" id="chip-best">Best window –</span>
+              <span class="win-chip win-worst" id="chip-worst">Worst window –</span>
+            </div>
+          </div>
+          <canvas id="today-chart" class="chart" height="120" aria-label="Hourly AQI forecast for the next 24 hours"></canvas>
+          <p class="chart-note" id="today-note"></p>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2>What's in the air</h2><span class="muted" id="pollutant-updated"></span></div>
+          <div class="pollutant-grid" id="pollutant-grid"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2>The week ahead</h2></div>
+          <div class="week-row" id="week-row"></div>
+        </div>
+      </section>
+
+      <!-- ============ PLAN MY DAY ============ -->
+      <section id="view-plan" class="view" aria-labelledby="plan-heading" hidden>
+        <div class="card">
+          <h1 id="plan-heading" class="view-title">Plan a low-smog day</h1>
+          <p class="card-sub">Pick what your day needs. Saans fits each activity into today's cleanest air windows and shows exactly what that saves your lungs.</p>
+          <div class="activity-grid" id="activity-grid"></div>
+          <button id="build-day" class="btn-primary" type="button">Build my low-exposure day</button>
+        </div>
+        <div class="card" id="plan-result-card" hidden>
+          <div class="card-head"><h2>Your low-exposure schedule</h2><span class="savings-chip" id="plan-savings"></span></div>
+          <ol class="plan-list" id="plan-list"></ol>
+          <p class="chart-note">Times follow today's real pollution curve for <span id="plan-city"></span>. Fixed commitments (school, office hours) were left where you put them.</p>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>Today's pollution curve</h2></div>
+          <canvas id="plan-chart" class="chart" height="140" aria-label="Full day hourly AQI curve"></canvas>
+        </div>
+      </section>
+
+      <!-- ============ ASK SAANS ============ -->
+      <section id="view-ask" class="view" aria-labelledby="ask-heading" hidden>
+        <div class="card chat-card">
+          <div class="card-head">
+            <div>
+              <h1 id="ask-heading" class="view-title">Ask Saans</h1>
+              <p class="card-sub">A GenAI assistant grounded in your live air. It answers with your city's real numbers, not generic tips.</p>
+            </div>
+            <span class="engine-chip" id="engine-chip" title="Which AI engine answered">AI</span>
+          </div>
+          <div class="chat-thread" id="chat-thread" aria-live="polite"></div>
+          <div class="quick-prompts" id="quick-prompts" aria-label="Suggested questions"></div>
+          <form id="chat-form" class="chat-form">
+            <label class="sr-only" for="chat-input">Ask about air quality, routines, masks, indoor air</label>
+            <input id="chat-input" type="text" autocomplete="off" maxlength="500" placeholder="Ask: safe to jog at 7 AM? kids out? which mask?" required>
+            <button class="btn-primary" type="submit" id="chat-send">Ask</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- ============ INDOOR AIR ============ -->
+      <section id="view-indoor" class="view" aria-labelledby="indoor-heading" hidden>
+        <h1 id="indoor-heading" class="view-title">Indoor air, sorted</h1>
+        <p class="card-sub page-sub">Indoor air can be 2-5x worse than outside when windows stay shut through smog season. These moves are ranked by what actually changes the air your family breathes.</p>
+
+        <div class="card vent-card" id="vent-card">
+          <h2>Your ventilation window today</h2>
+          <p id="vent-advice" class="vent-advice">Loading today's curve…</p>
+          <div class="vent-bar" id="vent-bar" aria-hidden="true"></div>
+        </div>
+
+        <div class="hack-grid">
+          <article class="card hack-card">
+            <div class="hack-rank">#1</div>
+            <h2>₹2,000 DIY purifier that actually works</h2>
+            <p>Tape a 20"×20" MERV-13 filter to a box fan (a "Corsi-Rosenthal box"). Independent tests show 50-80% PM2.5 removal in a closed room.</p>
+            <ol class="hack-steps">
+              <li>Box fan + MERV-13/FPR-10 furnace filter (any hardware store).</li>
+              <li>Tape the filter to the fan's intake side, arrows pointing in.</li>
+              <li>Bedroom first, door closed. High 30 min before sleep, low overnight.</li>
+            </ol>
+            <p class="impact-line">Impact: 8 cleaner hours every night - where exposure is longest.</p>
+          </article>
+
+          <article class="card hack-card">
+            <div class="hack-rank">#2</div>
+            <h2>Cooking without the smoke bath</h2>
+            <p>A gas stove spikes kitchen PM2.5 to outdoor-severe levels within minutes, and with windows sealed it spreads through the house.</p>
+            <ul class="hack-steps">
+              <li>Exhaust on, or one window cracked, every time you cook.</li>
+              <li>Skip incense and dhoop on bad-AQI days - one stick ≈ a cigarette for PM2.5.</li>
+              <li>Lid on the pan, lower flame: less smoke, same dal.</li>
+            </ul>
+            <p class="impact-line">Impact: exhaust while cooking halves the cook's daily particle dose.</p>
+          </article>
+
+          <article class="card hack-card">
+            <div class="hack-rank">#3</div>
+            <h2>Plants: the honest truth</h2>
+            <p>Snake plants and money plants are lovely - and nearly useless against PM2.5. The NASA study behind the myth ran in sealed lab boxes; a real room needs hundreds of plants to register.</p>
+            <p class="impact-line">Impact: keep plants for joy. For clean air, use #1 and #2 - they work orders of magnitude harder.</p>
+          </article>
+
+          <article class="card hack-card">
+            <div class="hack-rank">#4</div>
+            <h2>Seal the leaks</h2>
+            <p>Smog seeps in through door gaps, window frames and bathroom exhausts. Foam tape and door strips cost under ₹300 a room.</p>
+            <ul class="hack-steps">
+              <li>Weather-strip the main door and bedroom windows.</li>
+              <li>Wet-mop, don't dry-sweep - sweeping re-launches settled dust into the air.</li>
+              <li>Wash bedding weekly in smog season; fabric holds particles.</li>
+            </ul>
+            <p class="impact-line">Impact: a sealed room with a purifier holds clean air 3-4x longer.</p>
+          </article>
+
+          <article class="card hack-card">
+            <div class="hack-rank">#5</div>
+            <h2>Masks that matter</h2>
+            <p>Only a well-fitted N95/FFP2 filters PM2.5 (~95%). Cloth and surgical masks stop droplets, not smog - under 20% for fine particles.</p>
+            <ul class="hack-steps">
+              <li>Pinch the nose clip; a sharp exhale should not leak at the edges.</li>
+              <li>Kids' sizes exist - an adult mask on a child leaks.</li>
+              <li>Replace after 40-80 hours of wear or when breathing feels laboured.</li>
+            </ul>
+            <p class="impact-line">Impact: on a Severe day, a sealed N95 makes your commute nearly clean-air for your lungs.</p>
+          </article>
+
+          <article class="card hack-card">
+            <div class="hack-rank">#6</div>
+            <h2>Night routine that pays</h2>
+            <p>You spend a third of life asleep. Bedrooms are where clean air compounds.</p>
+            <ul class="hack-steps">
+              <li>Purifier on, door and windows shut, 30 min before bed.</li>
+              <li>Keep the room cool and dry; damp air holds particles longer.</li>
+              <li>Charge devices outside the bedroom - not for air, for sleep.</li>
+            </ul>
+            <p class="impact-line">Impact: sleeping in filtered air cuts total daily PM2.5 intake by up to half.</p>
+          </article>
+        </div>
+      </section>
+
+      <!-- ============ IMPACT ============ -->
+      <section id="view-impact" class="view" aria-labelledby="impact-heading" hidden>
+        <h1 id="impact-heading" class="view-title">See what your choices change</h1>
+        <p class="card-sub page-sub">Every swap below is counted twice: what it keeps out of the city's air, and what it keeps out of your lungs.</p>
+
+        <div class="card">
+          <h2>Commute swap calculator</h2>
+          <div class="calc-grid">
+            <label>Daily commute (km, round trip)
+              <input type="number" id="calc-km" min="1" max="200" value="20" inputmode="numeric">
+            </label>
+            <label>From
+              <select id="calc-from"></select>
+            </label>
+            <label>To
+              <select id="calc-to"></select>
+            </label>
+          </div>
+          <div class="calc-result" id="calc-result" aria-live="polite"></div>
+        </div>
+
+        <div class="card">
+          <h2>Community pledge wall</h2>
+          <p class="card-sub">One family's swap is a choice. A street's worth of swaps is cleaner air for everyone on it. Pick a pledge and stand with your city.</p>
+          <div class="pledge-grid" id="pledge-grid"></div>
+          <p class="pledge-total" id="pledge-total"></p>
+        </div>
+      </section>
+
+    </main>
+
+    <footer class="footer">
+      <p class="footer-slogan">Har saans saaf ho.</p>
+      <p class="footer-data">Live air data: Open-Meteo (CAMS satellite-model) · AQI computed per India's CPCB national standard · Assistant: Google Gemini</p>
+      <p class="footer-copy">© 2026 Sahil Gandhe · Built for PromptWars Virtual - Challenge 06</p>
+    </footer>
+
+    <nav class="tabbar" aria-label="Primary mobile">
+      <a href="#/home" data-nav="home" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3l9 8h-3v9h-4v-6H10v6H6v-9H3z"/></svg><span>Today</span></a>
+      <a href="#/plan" data-nav="plan"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm0 4v12h14V7zM7 9h7v2H7zm0 4h10v2H7z"/></svg><span>Plan</span></a>
+      <a href="#/ask" data-nav="ask"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a7 7 0 0 1 7 7c0 2.4-1.2 4.2-3 5.7V17a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2v-2.3C6.2 13.2 5 11.4 5 9a7 7 0 0 1 7-7z"/></svg><span>Ask</span></a>
+      <a href="#/indoor" data-nav="indoor"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></svg><span>Indoor</span></a>
+      <a href="#/impact" data-nav="impact"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 21s-7-4.6-9.5-9A5.5 5.5 0 0 1 12 6.6 5.5 5.5 0 0 1 21.5 12C19 16.4 12 21 12 21z"/></svg><span>Impact</span></a>
+    </nav>
+  </div>
+
+  <div id="location-modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="loc-title">
+    <div class="modal-card">
+      <h2 id="loc-title">Where should Saans watch the air?</h2>
+      <button id="detect-btn" class="btn-primary" type="button">Use my current location</button>
+      <div class="loc-search">
+        <label class="sr-only" for="city-search">Search your city</label>
+        <input id="city-search" type="text" placeholder="Or type your city - Delhi, Gwalior, Bengaluru…" autocomplete="off">
+        <ul id="city-results" class="city-results" role="listbox" aria-label="Matching cities"></ul>
+      </div>
+      <button id="loc-close" class="btn-ghost" type="button">Close</button>
+    </div>
+  </div>
+
+  <script src="/app.js" defer></script>
+</body>
+</html>
