@@ -262,7 +262,7 @@ function renderAll() {
 
 /* ---------------- profiles ---------------- */
 const PROFILES = [
-  { id: 'family', icon: '👨‍👩‍👧', label: 'Family with kids' },
+  { id: 'family', icon: '👪', label: 'Family with kids' },
   { id: 'elderly', icon: '🧓', label: 'Elderly at home' },
   { id: 'asthma', icon: '🫁', label: 'Asthma / respiratory' },
   { id: 'outdoor-worker', icon: '👷', label: 'Outdoor worker' },
