@@ -283,7 +283,7 @@ function renderAll() {
     const tile = document.createElement('div');
     tile.className = 'pollutant-tile';
     tile.innerHTML = `
-      <div class="pollutant-name">${p.label}${key === state.aqi.current.dominant ? ' · main' : ''}</div>
+      <div class="pollutant-name">${p.label}${key === state.aqi.current.dominant ? ' <span class="main-tag">main</span>' : ''}</div>
       <div class="pollutant-value">${val}</div>
       <div class="pollutant-bar"><i style="width:${Math.min(100, sub / 5)}%;background:${aqiColor(sub)}"></i></div>`;
     pg.appendChild(tile);

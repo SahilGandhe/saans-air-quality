@@ -166,6 +166,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .pollutant-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
 .pollutant-tile { background: rgba(148,178,255,.04); border: 1px solid var(--card-border); border-radius: 14px; padding: 12px 14px; }
 .pollutant-name { font-size: 0.8rem; color: var(--muted); font-weight: 600; letter-spacing: .4px; white-space: nowrap; }
+.main-tag { background: var(--aq-soft); color: var(--aq-color); border-radius: 6px; padding: 1px 6px; font-size: 0.62rem; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; vertical-align: 1px; }
 .pollutant-value { font-size: 1.35rem; font-weight: 750; margin: 2px 0; }
 .pollutant-value small { font-size: 0.7rem; color: var(--muted); font-weight: 500; }
 .pollutant-bar { height: 5px; border-radius: 3px; background: rgba(148,178,255,.12); overflow: hidden; margin-top: 6px; }
