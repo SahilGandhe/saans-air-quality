@@ -487,15 +487,20 @@ function buildPlan() {
 
   let totalSaved = 0, totalBase = 0;
   const items = [];
+  const takenHours = new Set();
   for (const a of chosen) {
-    // cleanest hour in the activity's window
-    let bestH = null;
+    // cleanest hour in the activity's window, avoiding hours another activity already took
+    let bestH = null, fallback = null;
     for (let h = a.window[0]; h <= a.window[1]; h++) {
       const d = byHour[h];
       if (!d) continue;
+      if (!fallback || d.aqi < fallback.aqi) fallback = { hour: h, ...d };
+      if (takenHours.has(h)) continue;
       if (!bestH || d.aqi < bestH.aqi) bestH = { hour: h, ...d };
     }
+    if (!bestH) bestH = fallback;
     if (!bestH) continue;
+    takenHours.add(bestH.hour);
     const usualD = byHour[a.usual];
     const rate = VENT_RATE[a.effort] * a.dur;
     const pmBest = bestH.pm2_5 ?? null;
