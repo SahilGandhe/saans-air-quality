@@ -8,13 +8,13 @@ Saans (साँस, "breath") is a GenAI-powered assistant that helps families 
 
 Official brand assets live in `public/brand/`:
 
-- `mark.svg` - the wind mark (currentColor, for inline use)
-- `mark-tile.svg` - the mark on the official gradient tile
+- `mark.svg` - the Saans mark: a woman's profile exhaling breath waves, layered teal gradients
+- `mark-tile.svg` - the mark in mint on the official deep-teal tile
 - `logo-dark.svg` / `logo-light.svg` - full lockups for dark and light backgrounds
 - `icon-192.png`, `icon-512.png`, `icon-512-maskable.png`, `apple-touch-icon.png` - app icons
 - `og-cover.png` - 1200x630 social share card
 
-Palette: tile gradient `#7DD3FC -> #34D399` (sky to emerald - clean air), ink `#06202F`, base `#0B1220`, text `#F2F6FF` / muted `#8FA3C8`. Tagline: **Breathe easy. Live smart.** Typeface: Outfit (self-hosted, no CDN).
+Palette: layered teals `#8ACCA9 -> #1B5959` (breath mint to deep teal), tile `#1B5959`, mint `#8FE3C0`, base `#0B1220`, text `#F2F6FF` / muted `#8FA3C8`. Tagline: **Breathe easy. Live smart.** Typeface: Outfit (self-hosted, no CDN).
 
 ## What it does
 
