@@ -16,7 +16,7 @@ Official brand assets live in `public/brand/`:
 
 Palette: layered teals `#8ACCA9 -> #1B5959` (breath mint to deep teal), tile `#1B5959`, mint `#8FE3C0`, base `#0B1220`, text `#F2F6FF` / muted `#8FA3C8`. Tagline: **Breathe easy. Live smart.** Typeface: Outfit (self-hosted, no CDN).
 
-## What it does
+## Features
 
 - **Live Indian AQI dashboard** — real pollutant concentrations (PM2.5, PM10, NO₂, SO₂, O₃, CO) converted to the official **CPCB National AQI** with per-pollutant sub-indices and the dominant pollutant. The whole UI (theme, particles, gauge) breathes with the live AQI.
 - **Plan My Day** — fits daily activities (walks, runs, kids' play, commutes) into the day's cleanest air windows from the real hourly forecast, and quantifies the PM2.5 you *don't* inhale with each shift.
