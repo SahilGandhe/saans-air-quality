@@ -5,6 +5,14 @@
  * Zero-dependency Node server: static hosting + JSON API.
  * APIs proxy genuinely free, keyless public data (Open-Meteo CAMS,
  * BigDataCloud reverse geocode) and Google Gemini for the GenAI assistant.
+ *
+ * File layout:
+ *   1. Constants and MIME table
+ *   2. HTTP helpers (headers, JSON replies, body reader, rate limiter, client IP)
+ *   3. Pledge store (JSON file with atomic writes)
+ *   4. API routes (one small handler per endpoint)
+ *   5. Static file serving
+ *   6. Server bootstrap
  */
 
 const http = require('node:http');
@@ -14,6 +22,14 @@ const crypto = require('node:crypto');
 const { geocode, reverseGeocode, getAirQuality } = require('./lib/aqi');
 const { askGemini } = require('./lib/gemini');
 const { expertReply } = require('./lib/expert');
+const config = require('./lib/config');
+const {
+  clampStr, parseCoordinates, sanitizeChatContext, sanitizeChatHistory, summarizePledges,
+} = require('./lib/validate');
+
+// ---------------------------------------------------------------------------
+// 1. Constants
+// ---------------------------------------------------------------------------
 
 const PORT = process.env.PORT || 3000;
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -35,6 +51,24 @@ const MIME = {
   '.webmanifest': 'application/manifest+json',
 };
 
+// Code files (html/js/css) must revalidate on every load so deploys reach
+// phones immediately; Last-Modified keeps revalidation cheap (304). Binary
+// assets (fonts/images) are content-stable and can cache for an hour.
+const LONG_CACHE = new Set(config.LONG_CACHE_EXTENSIONS);
+
+const MSG_RATE_GET = 'Too many requests - please try again in a few minutes.';
+const MSG_RATE_CHAT = 'Too many questions for now - please try again in a few minutes.';
+const MSG_RATE_PLEDGE = 'Slow down - try again in a few minutes.';
+
+// ---------------------------------------------------------------------------
+// 2. HTTP helpers
+// ---------------------------------------------------------------------------
+
+/**
+ * Attach the security headers (HSTS, CSP, framing, sniffing, referrer and
+ * permissions policies) to every response.
+ * @param {http.ServerResponse} res
+ */
 function securityHeaders(res) {
   res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -47,13 +81,25 @@ function securityHeaders(res) {
     "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; font-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'");
 }
 
+/**
+ * Send a JSON response that must never be cached.
+ * @param {http.ServerResponse} res
+ * @param {number} status HTTP status code.
+ * @param {object} obj Serialisable payload.
+ */
 function sendJson(res, status, obj) {
   const body = JSON.stringify(obj);
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(body);
 }
 
-function readBody(req, capBytes = 32 * 1024) {
+/**
+ * Read a request body as UTF-8 text, aborting if it exceeds the byte cap.
+ * @param {http.IncomingMessage} req
+ * @param {number} [capBytes] Maximum accepted size.
+ * @returns {Promise<string>}
+ */
+function readBody(req, capBytes = config.MAX_BODY_BYTES) {
   return new Promise((resolve, reject) => {
     let size = 0;
     const chunks = [];
@@ -67,38 +113,78 @@ function readBody(req, capBytes = 32 * 1024) {
   });
 }
 
-// --- tiny fixed-window rate limiter (per IP) ---
+/**
+ * Read a request body and parse it as JSON.
+ * @param {http.IncomingMessage} req
+ * @returns {Promise<any>} Parsed body; rejects when empty, oversized or malformed.
+ */
+async function readJsonBody(req) {
+  return JSON.parse(await readBody(req));
+}
+
+// Tiny fixed-window rate limiter (per key), kept in memory.
 const buckets = new Map();
+
+/**
+ * Count one hit against `key` and report whether it is still within budget.
+ * @param {string} key Bucket identity, e.g. `chat:1.2.3.4`.
+ * @param {number} limit Maximum hits per window.
+ * @param {number} windowMs Window length in milliseconds.
+ * @returns {boolean} True when the request is allowed.
+ */
 function rateLimit(key, limit, windowMs) {
   const now = Date.now();
   let b = buckets.get(key);
   if (!b || now - b.start > windowMs) { b = { start: now, count: 0 }; buckets.set(key, b); }
   b.count += 1;
-  if (buckets.size > 5000) { // avoid unbounded growth
+  if (buckets.size > config.MAX_RATE_BUCKETS) { // avoid unbounded growth
     for (const [k, v] of buckets) if (now - v.start > windowMs) buckets.delete(k);
   }
   return b.count <= limit;
 }
 
-const isNum = v => typeof v === 'number' && Number.isFinite(v);
-const clampStr = (s, n) => String(s == null ? '' : s).slice(0, n);
-
-// Client IP on Railway: the edge OVERWRITES any client-supplied
-// X-Forwarded-For with [real client IP, rotating internal hop] and also sets
-// X-Real-IP. Verified live: the first hop is stable per client and immune to
-// XFF spoofing; the last hop rotates per request and must never be used.
+/**
+ * Client IP on Railway: the edge OVERWRITES any client-supplied
+ * X-Forwarded-For with [real client IP, rotating internal hop] and also sets
+ * X-Real-IP. Verified live: the first hop is stable per client and immune to
+ * XFF spoofing; the last hop rotates per request and must never be used.
+ * @param {http.IncomingMessage} req
+ * @returns {string}
+ */
 function clientIp(req) {
+  const max = config.LIMITS.clientIp;
   const real = req.headers['x-real-ip'];
-  if (typeof real === 'string' && real.trim()) return real.trim().slice(0, 64);
+  if (typeof real === 'string' && real.trim()) return real.trim().slice(0, max);
   const fwd = req.headers['x-forwarded-for'];
-  if (typeof fwd === 'string' && fwd.length) return fwd.split(',')[0].trim().slice(0, 64);
+  if (typeof fwd === 'string' && fwd.length) return fwd.split(',')[0].trim().slice(0, max);
   return req.socket.remoteAddress || 'unknown';
 }
 
-// --- pledges store (JSON file, atomic writes) ---
-// On a fresh deploy the runtime file does not exist yet (ephemeral disk), so
-// fall back to the committed seed: the project team's own pledges. Real
-// pledges append on top and are kept until the next redeploy.
+/**
+ * Apply a named rate-limit policy to a request. When the caller is over
+ * budget this sends the 429 reply itself.
+ * @param {http.IncomingMessage} req
+ * @param {http.ServerResponse} res
+ * @param {{bucket: string, limit: number}} policy Entry from config.RATE_LIMITS.
+ * @param {string} message Error text for the 429 body.
+ * @returns {boolean} True when the request was rejected (handler must stop).
+ */
+function rejectIfRateLimited(req, res, policy, message) {
+  if (rateLimit(`${policy.bucket}:${clientIp(req)}`, policy.limit, config.RATE_WINDOW_MS)) return false;
+  sendJson(res, 429, { error: message });
+  return true;
+}
+
+// ---------------------------------------------------------------------------
+// 3. Pledge store (JSON file, atomic writes)
+// ---------------------------------------------------------------------------
+
+/**
+ * Load pledges. On a fresh deploy the runtime file does not exist yet
+ * (ephemeral disk), so fall back to the committed seed: the project team's
+ * own pledges. Real pledges append on top and are kept until the next redeploy.
+ * @returns {{pledges: object[]}}
+ */
 function loadPledges() {
   try { return JSON.parse(fs.readFileSync(PLEDGES_FILE, 'utf8')); }
   catch {
@@ -106,6 +192,11 @@ function loadPledges() {
     catch { return { pledges: [] }; }
   }
 }
+
+/**
+ * Persist the pledge store atomically (write temp file, then rename).
+ * @param {{pledges: object[]}} store
+ */
 function savePledges(store) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
   const tmp = PLEDGES_FILE + '.tmp';
@@ -113,128 +204,115 @@ function savePledges(store) {
   fs.renameSync(tmp, PLEDGES_FILE);
 }
 
-const PLEDGE_TYPES = ['no-burn', 'metro-over-car', 'carpool', 'walk-short-trips', 'plant-drive', 'no-firecrackers'];
+// ---------------------------------------------------------------------------
+// 4. API routes, keyed as "METHOD /path"
+// ---------------------------------------------------------------------------
+
+/** Liveness probe: also reports which answer engine is active. */
+async function handleHealth(req, res) {
+  sendJson(res, 200, { ok: true, service: 'saans', time: new Date().toISOString(), ai: process.env.GEMINI_API_KEY ? 'gemini' : 'expert-fallback' });
+}
+
+/** City search, India only (filtering happens in lib/aqi). */
+async function handleGeocode(req, res, url) {
+  if (rejectIfRateLimited(req, res, config.RATE_LIMITS.get, MSG_RATE_GET)) return;
+  const q = clampStr(url.searchParams.get('q'), config.LIMITS.geocodeQuery).trim();
+  if (q.length < 2) return sendJson(res, 400, { error: 'query too short' });
+  const results = await geocode(q);
+  sendJson(res, 200, { results });
+}
+
+/** Reverse geocode a GPS fix into a place name. */
+async function handleReverse(req, res, url) {
+  if (rejectIfRateLimited(req, res, config.RATE_LIMITS.get, MSG_RATE_GET)) return;
+  const coords = parseCoordinates(url.searchParams);
+  if (!coords) return sendJson(res, 400, { error: 'invalid coordinates' });
+  const place = await reverseGeocode(coords.lat, coords.lon);
+  sendJson(res, 200, place);
+}
+
+/** Live pollutants, CPCB AQI, hourly and daily series for a location. */
+async function handleAqi(req, res, url) {
+  if (rejectIfRateLimited(req, res, config.RATE_LIMITS.get, MSG_RATE_GET)) return;
+  const coords = parseCoordinates(url.searchParams);
+  if (!coords) return sendJson(res, 400, { error: 'invalid coordinates' });
+  const data = await getAirQuality(coords.lat, coords.lon);
+  sendJson(res, 200, data);
+}
+
+/** Ask Saans: Gemini first, deterministic expert engine as the fallback. */
+async function handleChat(req, res) {
+  if (rejectIfRateLimited(req, res, config.RATE_LIMITS.chat, MSG_RATE_CHAT)) return;
+  let body;
+  try { body = await readJsonBody(req); }
+  catch { return sendJson(res, 400, { error: 'invalid body' }); }
+  const message = clampStr(body.message, config.LIMITS.chatMessage).trim();
+  if (!message) return sendJson(res, 400, { error: 'empty message' });
+
+  const safeCtx = sanitizeChatContext(body.context);
+  const history = sanitizeChatHistory(body.history);
+
+  const ai = await askGemini({ message, history, context: safeCtx });
+  if (ai) return sendJson(res, 200, { reply: ai, engine: 'gemini' });
+  sendJson(res, 200, expertReply(message, safeCtx));
+}
+
+/** Community pledge wall totals and the most recent pledges. */
+async function handlePledges(req, res) {
+  sendJson(res, 200, summarizePledges(loadPledges()));
+}
+
+/** Record one pledge (validated type, sanitised city). */
+async function handlePledge(req, res) {
+  if (rejectIfRateLimited(req, res, config.RATE_LIMITS.pledge, MSG_RATE_PLEDGE)) return;
+  let body;
+  try { body = await readJsonBody(req); }
+  catch { return sendJson(res, 400, { error: 'invalid body' }); }
+  const pledgeId = clampStr(body.pledgeId, config.LIMITS.pledgeId);
+  if (!config.PLEDGE_TYPES.includes(pledgeId)) return sendJson(res, 400, { error: 'unknown pledge' });
+  const store = loadPledges();
+  const entry = {
+    id: crypto.randomUUID(),
+    pledgeId,
+    city: clampStr(body.city, config.LIMITS.pledgeCity).replace(/[<>&"']/g, ''),
+    at: new Date().toISOString(),
+  };
+  store.pledges.push(entry);
+  if (store.pledges.length > config.PLEDGES.maxStored) store.pledges = store.pledges.slice(-config.PLEDGES.maxStored);
+  savePledges(store);
+  sendJson(res, 201, { ok: true });
+}
 
 const routes = {
-  async 'GET /api/health'(req, res) {
-    sendJson(res, 200, { ok: true, service: 'saans', time: new Date().toISOString(), ai: process.env.GEMINI_API_KEY ? 'gemini' : 'expert-fallback' });
-  },
-
-  async 'GET /api/geocode'(req, res, url) {
-    if (!rateLimit(`get:${clientIp(req)}`, 120, 10 * 60 * 1000)) {
-      return sendJson(res, 429, { error: 'Too many requests - please try again in a few minutes.' });
-    }
-    const q = clampStr(url.searchParams.get('q'), 60).trim();
-    if (q.length < 2) return sendJson(res, 400, { error: 'query too short' });
-    const results = await geocode(q);
-    sendJson(res, 200, { results });
-  },
-
-  async 'GET /api/reverse'(req, res, url) {
-    if (!rateLimit(`get:${clientIp(req)}`, 120, 10 * 60 * 1000)) {
-      return sendJson(res, 429, { error: 'Too many requests - please try again in a few minutes.' });
-    }
-    const lat = Number(url.searchParams.get('lat'));
-    const lon = Number(url.searchParams.get('lon'));
-    if (!isNum(lat) || !isNum(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
-      return sendJson(res, 400, { error: 'invalid coordinates' });
-    }
-    const place = await reverseGeocode(lat, lon);
-    sendJson(res, 200, place);
-  },
-
-  async 'GET /api/aqi'(req, res, url) {
-    if (!rateLimit(`get:${clientIp(req)}`, 120, 10 * 60 * 1000)) {
-      return sendJson(res, 429, { error: 'Too many requests - please try again in a few minutes.' });
-    }
-    const lat = Number(url.searchParams.get('lat'));
-    const lon = Number(url.searchParams.get('lon'));
-    if (!isNum(lat) || !isNum(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
-      return sendJson(res, 400, { error: 'invalid coordinates' });
-    }
-    const data = await getAirQuality(lat, lon);
-    sendJson(res, 200, data);
-  },
-
-  async 'POST /api/chat'(req, res) {
-    if (!rateLimit(`chat:${clientIp(req)}`, 20, 10 * 60 * 1000)) {
-      return sendJson(res, 429, { error: 'Too many questions for now - please try again in a few minutes.' });
-    }
-    let body;
-    try { body = JSON.parse(await readBody(req)); }
-    catch { return sendJson(res, 400, { error: 'invalid body' }); }
-    const message = clampStr(body.message, 1000).trim();
-    if (!message) return sendJson(res, 400, { error: 'empty message' });
-
-    const ctx = body.context && typeof body.context === 'object' ? body.context : {};
-    const safeCtx = {
-      place: clampStr(ctx.place, 80),
-      profile: clampStr(ctx.profile, 40),
-      aqi: isNum(ctx.aqi) ? Math.round(ctx.aqi) : null,
-      category: clampStr(ctx.category, 20),
-      dominant: clampStr(ctx.dominant, 20),
-      dominantLabel: clampStr(ctx.dominantLabel, 10),
-      pm2_5: isNum(ctx.pm2_5) ? ctx.pm2_5 : null,
-      pm10: isNum(ctx.pm10) ? ctx.pm10 : null,
-      todayHours: Array.isArray(ctx.todayHours)
-        ? ctx.todayHours.filter(h => h && isNum(h.hour) && isNum(h.aqi)).slice(0, 24)
-            .map(h => ({ hour: Math.round(h.hour), aqi: Math.round(h.aqi), pm2_5: isNum(h.pm2_5) ? h.pm2_5 : null }))
-        : [],
-      bestWindow: clampStr(ctx.bestWindow, 40),
-      worstWindow: clampStr(ctx.worstWindow, 40),
-    };
-    const history = Array.isArray(body.history)
-      ? body.history.slice(-10).map(h => ({ role: h && h.role === 'assistant' ? 'assistant' : 'user', text: clampStr(h && h.text, 1000) }))
-      : [];
-
-    const ai = await askGemini({ message, history, context: safeCtx });
-    if (ai) return sendJson(res, 200, { reply: ai, engine: 'gemini' });
-    const fallback = expertReply(message, safeCtx);
-    sendJson(res, 200, fallback);
-  },
-
-  async 'GET /api/pledges'(req, res) {
-    const store = loadPledges();
-    const counts = {};
-    for (const p of store.pledges) counts[p.pledgeId] = (counts[p.pledgeId] || 0) + 1;
-    sendJson(res, 200, {
-      total: store.pledges.length,
-      counts,
-      recent: store.pledges.slice(-12).reverse().map(p => ({ pledgeId: p.pledgeId, city: p.city, at: p.at })),
-    });
-  },
-
-  async 'POST /api/pledge'(req, res) {
-    if (!rateLimit(`pledge:${clientIp(req)}`, 10, 10 * 60 * 1000)) {
-      return sendJson(res, 429, { error: 'Slow down - try again in a few minutes.' });
-    }
-    let body;
-    try { body = JSON.parse(await readBody(req)); }
-    catch { return sendJson(res, 400, { error: 'invalid body' }); }
-    const pledgeId = clampStr(body.pledgeId, 40);
-    if (!PLEDGE_TYPES.includes(pledgeId)) return sendJson(res, 400, { error: 'unknown pledge' });
-    const store = loadPledges();
-    const entry = {
-      id: crypto.randomUUID(),
-      pledgeId,
-      city: clampStr(body.city, 60).replace(/[<>&"']/g, ''),
-      at: new Date().toISOString(),
-    };
-    store.pledges.push(entry);
-    if (store.pledges.length > 10000) store.pledges = store.pledges.slice(-10000);
-    savePledges(store);
-    sendJson(res, 201, { ok: true });
-  },
+  'GET /api/health': handleHealth,
+  'GET /api/geocode': handleGeocode,
+  'GET /api/reverse': handleReverse,
+  'GET /api/aqi': handleAqi,
+  'POST /api/chat': handleChat,
+  'GET /api/pledges': handlePledges,
+  'POST /api/pledge': handlePledge,
 };
 
-// Code files (html/js/css) must revalidate on every load so deploys reach
-// phones immediately; Last-Modified keeps revalidation cheap (304). Binary
-// assets (fonts/images) are content-stable and can cache for an hour.
-const LONG_CACHE = new Set(['.woff2', '.png', '.jpg', '.webp', '.svg', '.ico', '.webmanifest']);
+// ---------------------------------------------------------------------------
+// 5. Static file serving
+// ---------------------------------------------------------------------------
+
+/**
+ * Cache-Control value for a file extension.
+ * @param {string} ext Lower-case extension including the dot.
+ * @returns {string}
+ */
 function cacheControl(ext) {
   return LONG_CACHE.has(ext) ? 'public, max-age=3600' : 'no-cache';
 }
 
+/**
+ * Serve a file from /public with path-traversal protection, conditional
+ * requests (304) and an SPA fallback to index.html for extension-less paths.
+ * @param {http.IncomingMessage} req
+ * @param {http.ServerResponse} res
+ * @param {string} pathname URL path.
+ */
 function serveStatic(req, res, pathname) {
   let filePath = pathname === '/' ? '/index.html' : pathname;
   filePath = path.normalize(filePath).replace(/^(\.\.[/\\])+/, '');
@@ -271,6 +349,10 @@ function serveStatic(req, res, pathname) {
   });
 }
 
+// ---------------------------------------------------------------------------
+// 6. Server bootstrap
+// ---------------------------------------------------------------------------
+
 const server = http.createServer(async (req, res) => {
   securityHeaders(res);
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
@@ -286,9 +368,9 @@ const server = http.createServer(async (req, res) => {
 });
 
 // Slow-connection abuse protection: drop requests that stall.
-server.requestTimeout = 30_000;
-server.headersTimeout = 10_000;
-server.keepAliveTimeout = 65_000;
+server.requestTimeout = config.SERVER_TIMEOUTS.request;
+server.headersTimeout = config.SERVER_TIMEOUTS.headers;
+server.keepAliveTimeout = config.SERVER_TIMEOUTS.keepAlive;
 
 if (require.main === module) {
   server.listen(PORT, () => console.log(`Saans listening on :${PORT}`));

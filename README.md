@@ -60,12 +60,14 @@ Palette: layered teals `#8ACCA9 -> #1B5959` (breath mint to deep teal), tile `#1
 Zero-dependency Node.js (built-in `http`, `fetch`) — no build step, tiny footprint (<1 MB repo).
 
 ```
-server.js          HTTP server: static hosting, JSON API, security headers, rate limiting
+server.js          HTTP server: one small handler per API route, static hosting, security headers, rate limiting
+lib/config.js      All tunables in one place: rate limits, input caps, timeouts, pledge types
+lib/validate.js    Pure input validation and sanitising helpers (unit tested)
 lib/aqi.js         CPCB Indian AQI computation + Open-Meteo integration (10-min cache)
 lib/gemini.js      Gemini client; system prompt carries live AQI context
 lib/expert.js      Resilience rules engine (live-data answers when no key/outage)
 public/            index.html, styles.css, app.js — responsive, accessible SPA
-test/              node:test unit + API tests (19 assertions)
+test/              node:test unit + API tests (26 tests)
 ```
 
 ### API
@@ -77,6 +79,15 @@ test/              node:test unit + API tests (19 assertions)
 | `GET /api/reverse?lat&lon` | Reverse geocode |
 | `POST /api/chat` | GenAI assistant `{message, history, context}` |
 | `GET/POST /api/pledge(s)` | Community pledge wall |
+
+## Code structure and conventions
+
+- **Small, named units**: each API endpoint is its own documented handler in `server.js`, registered in one route table (`"METHOD /path"`). Request parsing, rate limiting and JSON replies are separate helpers.
+- **Validation is pure and tested**: coordinate parsing, chat-context whitelisting and pledge summaries live in `lib/validate.js` with no I/O, so they are covered by unit tests.
+- **No magic numbers**: limits, caps and timeouts are named constants in `lib/config.js`.
+- **Documented**: every function in `server.js`, `lib/` and `public/app.js` has a JSDoc comment; files start with a header describing their role.
+- **Tooling**: `.editorconfig` and `eslint.config.js` define the style (2 spaces, LF, single quotes, strict mode). The app itself keeps zero runtime or build dependencies.
+- **Resilience by design**: the AI layer always has a deterministic fallback, and data fetching has timeouts and a short cache.
 
 ## Security
 
@@ -114,7 +125,9 @@ Semantic landmarks, ARIA tabs/radiogroups/listboxes, keyboard-operable modals an
 ```bash
 node server.js          # http://localhost:3000
 GEMINI_API_KEY=… node server.js   # enables the Gemini assistant
-npm test                # 19 unit + API tests
+npm test                # 26 unit + API tests
+npm run lint            # ESLint via npx (no install needed in the app)
+npm run check           # syntax check of server and frontend
 ```
 
 ## Deploy

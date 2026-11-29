@@ -5,7 +5,9 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test test/aqi.test.js test/expert.test.js test/server.test.js"
+    "test": "node --test test/aqi.test.js test/expert.test.js test/server.test.js test/validate.test.js",
+    "lint": "npx --yes eslint@9 .",
+    "check": "node --check server.js && node --check public/app.js"
   },
   "engines": {
     "node": ">=20"

@@ -13,15 +13,30 @@ const state = {
 };
 
 /* ---------------- utils ---------------- */
+/** Hour of day (0-23, local) for an ISO timestamp.
+ * @param {string} iso */
 const fmtHour = iso => new Date(iso).getHours();
+/** Zero-pad a number to two digits. @param {number} n */
 const pad2 = n => String(n).padStart(2, '0');
+/** Format an hour as HH:00. @param {number} h */
 const hLabel = h => `${pad2(h)}:00`;
 
+/**
+ * Map an AQI value to an HSL hue, clamped to 0-500.
+ * @param {number} aqi
+ * @returns {number} Hue in degrees.
+ */
 function aqiHue(aqi) { // 0 -> 150 (green), 500 -> 0 (red)
   return Math.max(0, Math.min(500, aqi)) / 500 * -150 + 150;
 }
+/** CSS colour for an AQI value. @param {number} aqi @returns {string} */
 function aqiColor(aqi) { return `hsl(${aqiHue(aqi)}, 85%, 60%)`; }
 
+/**
+ * CPCB category label and plain-language advice for an AQI value.
+ * @param {number} aqi
+ * @returns {{label: string, advice: string}}
+ */
 function catInfo(aqi) {
   if (aqi <= 50) return { label: 'Good', advice: 'A genuinely clean-air day. Open the windows, take the walk, let the kids play out.' };
   if (aqi <= 100) return { label: 'Satisfactory', advice: 'Fine for most. Sensitive people (asthma, elders) should keep heavy outdoor exertion short.' };
@@ -31,6 +46,13 @@ function catInfo(aqi) {
   return { label: 'Severe', advice: 'Health emergency conditions. Nobody should be outside without need. Seal the house, run the purifier, check on elders.' };
 }
 
+/**
+ * Fetch a same-origin JSON API route.
+ * @param {string} path
+ * @param {RequestInit} [opts]
+ * @returns {Promise<object>} Parsed body.
+ * @throws {Error} With a user-friendly message on network or HTTP errors.
+ */
 async function api(path, opts) {
   let res;
   try {
@@ -44,6 +66,10 @@ async function api(path, opts) {
 }
 
 /* ---------------- theming ---------------- */
+/**
+ * Re-colour the whole UI (CSS hue variable and browser theme colour) from the AQI.
+ * @param {number|null} aqi
+ */
 function applyAqiTheme(aqi) {
   const hue = aqiHue(aqi ?? 80);
   document.documentElement.style.setProperty('--aq-hue', hue.toFixed(0));
@@ -52,6 +78,7 @@ function applyAqiTheme(aqi) {
 }
 
 /* ---------------- particles ---------------- */
+/** Ambient particle sky; density and hue follow the live AQI. Honours reduced-motion. */
 const particleCtl = (() => {
   const canvas = $('#sky-particles');
   const ctx = canvas.getContext('2d');
@@ -88,6 +115,7 @@ const particleCtl = (() => {
 
 /* ---------------- routing ---------------- */
 const VIEWS = ['home', 'plan', 'ask', 'indoor', 'impact'];
+/** Show the view named in the URL hash, update nav state and redraw its chart. */
 function route() {
   const hash = (location.hash.replace('#/', '') || 'home');
   const view = VIEWS.includes(hash) ? hash : 'home';
@@ -107,7 +135,9 @@ addEventListener('hashchange', route);
 
 /* ---------------- location ---------------- */
 const modal = $('#location-modal');
+/** Open the location picker and focus its search box. */
 function openModal() { modal.hidden = false; $('#city-search').focus(); }
+/** Close the location picker. */
 function closeModal() { modal.hidden = true; }
 $('#location-pill').addEventListener('click', openModal);
 $('#loc-close').addEventListener('click', closeModal);
@@ -151,8 +181,17 @@ $('#city-search').addEventListener('input', e => {
   }, 300);
 });
 
+/**
+ * Escape text for safe insertion into HTML.
+ * @param {unknown} s
+ * @returns {string}
+ */
 function escapeHtml(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
+/**
+ * Set the active place, persist it and load its air quality.
+ * @param {{name: string, region: string, country: string, lat: number, lon: number}} place
+ */
 async function setPlace(place) {
   state.place = place;
   localStorage.setItem('saans-place', JSON.stringify(place));
@@ -163,10 +202,15 @@ async function setPlace(place) {
 /* ---------------- AQI load + render ---------------- */
 const AQI_CACHE_KEY = 'saans-aqi-cache';
 
+/** Store the last good AQI payload so the app can show it if a refresh fails. @param {object} data */
 function saveAqiCache(data) {
   try { localStorage.setItem(AQI_CACHE_KEY, JSON.stringify({ place: state.place, data, at: Date.now() })); } catch { /* full/blocked */ }
 }
 
+/**
+ * Read the cached AQI payload if it is for (roughly) the current place.
+ * @returns {{place: object, data: object, at: number}|null}
+ */
 function readAqiCache() {
   try {
     const c = JSON.parse(localStorage.getItem(AQI_CACHE_KEY) || 'null');
@@ -176,6 +220,7 @@ function readAqiCache() {
   return null;
 }
 
+/** Append a "Retry now" button that re-runs refreshAqi. @param {HTMLElement} el */
 function addRetryButton(el) {
   const b = document.createElement('button');
   b.type = 'button';
@@ -185,6 +230,10 @@ function addRetryButton(el) {
   el.appendChild(b);
 }
 
+/**
+ * Load live AQI for the active place with up to 3 tries, falling back to the
+ * cached payload (clearly labelled) and a retry button when all tries fail.
+ */
 async function refreshAqi() {
   if (!state.place) return;
   const MAX_TRIES = 3;
@@ -218,6 +267,7 @@ async function refreshAqi() {
   }
 }
 
+/** Index in the hourly series closest to now. @returns {number} */
 function currentHourIndex() {
   if (!state.aqi?.hourly?.length) return 0;
   const now = Date.now();
@@ -229,6 +279,7 @@ function currentHourIndex() {
   return best;
 }
 
+/** Today's hourly AQI and PM2.5 as {hour, aqi, pm2_5}. @returns {object[]} */
 function todayHours() {
   if (!state.aqi?.hourly) return [];
   const today = state.aqi.hourly[0]?.time?.slice(0, 10);
@@ -236,6 +287,7 @@ function todayHours() {
     .map(h => ({ hour: fmtHour(h.time), aqi: h.aqi, pm2_5: h.pm2_5 }));
 }
 
+/** Best (lowest AQI) and worst (highest AQI) hour of today. @returns {{best?: object, worst?: object}} */
 function windows() {
   const hours = todayHours();
   if (!hours.length) return {};
@@ -244,6 +296,7 @@ function windows() {
   return { best, worst };
 }
 
+/** Render every live-data view (gauge, pollutants, forecast, advice, ventilation) from state.aqi. */
 function renderAll() {
   const c = state.aqi?.current;
   if (!c || c.aqi == null) return;
@@ -323,6 +376,12 @@ const PROFILES = [
 ];
 const PROFILE_LABELS = Object.fromEntries(PROFILES.map(p => [p.id, p.label]));
 
+/**
+ * Advice text for the selected household profile at the current AQI.
+ * @param {number} aqi
+ * @param {{label: string}} cat
+ * @returns {string}
+ */
 function profileAdviceText(aqi, cat) {
   const p = state.profile;
   const bad = aqi > 200, severe = aqi > 300;
@@ -336,6 +395,7 @@ function profileAdviceText(aqi, cat) {
   }
 }
 
+/** Render the household profile picker (radio group). */
 function renderProfiles() {
   const grid = $('#profile-grid');
   grid.innerHTML = '';
@@ -354,12 +414,19 @@ function renderProfiles() {
     grid.appendChild(b);
   }
 }
+/** Render the advice box for the selected household profile. */
 function renderProfileAdvice(aqi, cat) {
   renderProfiles();
   $('#profile-advice').textContent = profileAdviceText(aqi, cat);
 }
 
 /* ---------------- charts ---------------- */
+/**
+ * Size a canvas for the device pixel ratio.
+ * @param {HTMLCanvasElement} canvas
+ * @param {number} heightCss Height in CSS pixels.
+ * @returns {{ctx: CanvasRenderingContext2D, w: number, h: number}}
+ */
 function setupCanvas(canvas, heightCss) {
   const dpr = devicePixelRatio || 1;
   const w = canvas.clientWidth, h = heightCss;
@@ -370,6 +437,12 @@ function setupCanvas(canvas, heightCss) {
   return { ctx, w, h };
 }
 
+/**
+ * Draw the AQI line/area chart with best and worst markers.
+ * @param {HTMLCanvasElement} canvas
+ * @param {{hour: number, aqi: number}[]} points
+ * @param {{nowIndex?: number}} [opts]
+ */
 function drawChart(canvas, points, opts = {}) {
   if (!canvas || !points.length) return;
   const { ctx, w, h } = setupCanvas(canvas, Number(canvas.getAttribute('height')) || 120);
@@ -436,6 +509,7 @@ function drawChart(canvas, points, opts = {}) {
   }
 }
 
+/** Draw the next-24-hours chart on the home view. */
 function drawTodayChart() {
   if (!state.aqi?.hourly || $('#view-home').hidden) return;
   const idx = currentHourIndex();
@@ -443,6 +517,7 @@ function drawTodayChart() {
   drawChart($('#today-chart'), pts, { nowIndex: 0 });
 }
 
+/** Draw today's curve on the planner view. */
 function drawPlanChart() {
   if (!state.aqi?.hourly || $('#view-plan').hidden) return;
   const pts = todayHours().map(h => ({ hour: h.hour, aqi: h.aqi }));
@@ -451,6 +526,7 @@ function drawPlanChart() {
 }
 
 /* ---------------- day planner ---------------- */
+/** Plannable activities: duration (hr), allowed hour window, effort level, usual start hour. */
 const ACTIVITIES = [
   { id: 'morning-walk', name: 'Morning walk', dur: 1, window: [5, 10], effort: 'walk', usual: 7 },
   { id: 'run', name: 'Run / outdoor workout', dur: 1, window: [5, 11], effort: 'jog', usual: 6 },
@@ -461,8 +537,10 @@ const ACTIVITIES = [
   { id: 'commute', name: 'Two-wheeler commute', dur: 1, window: [7, 20], effort: 'commute', usual: 9 },
   { id: 'gardening', name: 'Gardening / terrace time', dur: 1, window: [7, 17], effort: 'walk', usual: 8 },
 ];
+/** Breathing rate by effort level, in m³ of air per hour. */
 const VENT_RATE = { rest: 0.5, walk: 1.1, jog: 1.9, cycle: 2.2, kids: 0.9, commute: 0.6 }; // m³ of air per hour
 
+/** Render the activity toggle buttons for Plan My Day. */
 function renderActivities() {
   const grid = $('#activity-grid');
   grid.innerHTML = '';
@@ -476,6 +554,10 @@ function renderActivities() {
   }
 }
 
+/**
+ * Build the low-exposure schedule: move each selected activity to its cleanest
+ * free hour, avoid clashes, and quantify the PM2.5 avoided.
+ */
 function buildPlan() {
   const hours = todayHours();
   if (!hours.length) { alert('Live data is still loading - try again in a moment.'); return; }
@@ -559,6 +641,7 @@ const QUICK = [
   'Low-emission alternatives for my commute',
 ];
 
+/** Render the one-tap suggested questions for Ask Saans. */
 function renderQuickPrompts() {
   const wrap = $('#quick-prompts');
   wrap.innerHTML = '';
@@ -570,6 +653,10 @@ function renderQuickPrompts() {
   }
 }
 
+/**
+ * Live-air context sent with each chat message (matches the server whitelist).
+ * @returns {object}
+ */
 function chatCtx() {
   const c = state.aqi?.current || {};
   const { best, worst } = windows();
@@ -588,12 +675,19 @@ function chatCtx() {
   };
 }
 
+/** Minimal safe markdown (bold, bullets, line breaks) for chat replies. @param {string} t @returns {string} */
 function mdLite(t) {
   return escapeHtml(t)
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/^\* /gm, '\u2022 ')
     .replace(/\n/g, '<br>');
 }
+/**
+ * Append a chat bubble.
+ * @param {string} text
+ * @param {string} who CSS role classes, e.g. 'user', 'bot', 'bot typing'.
+ * @returns {HTMLElement}
+ */
 function addMsg(text, who) {
   const div = document.createElement('div');
   div.className = `msg ${who}`;
@@ -642,6 +736,7 @@ $('#chat-form').addEventListener('submit', async e => {
 });
 
 /* ---------------- ventilation ---------------- */
+/** Render the best time to open windows and the 24-hour ventilation bar. */
 function renderVent() {
   const { best, worst } = windows();
   if (!best || !worst) return;
@@ -668,6 +763,7 @@ const MODES = {
   cyclewalk: { label: 'Cycle / walk', co2: 0, pm: 0 },
 };
 
+/** Fill the commute-calculator mode dropdowns (default car to metro). */
 function renderModeSelects() {
   for (const sel of [$('#calc-from'), $('#calc-to')]) {
     sel.innerHTML = '';
@@ -681,6 +777,7 @@ function renderModeSelects() {
   $('#calc-to').value = 'metro';
 }
 
+/** Compute and render yearly CO2 and PM2.5 saved by swapping commute modes. */
 function calcImpact() {
   const km = Math.min(500, Math.max(0, Number($('#calc-km').value) || 0));
   const from = MODES[$('#calc-from').value], to = MODES[$('#calc-to').value];
@@ -709,6 +806,7 @@ const PLEDGES = [
   { id: 'no-firecrackers', title: 'No firecrackers', sub: 'Lights, not smoke, this festive season.' },
 ];
 
+/** Load and render the community pledge wall. */
 async function renderPledges() {
   let data;
   try { data = await api('/api/pledges'); } catch { return; }
@@ -752,6 +850,7 @@ async function renderPledges() {
 }
 
 /* ---------------- boot ---------------- */
+/** App start: render static parts, restore the saved place and schedule 10-minute refreshes. */
 async function boot() {
   renderProfiles();
   renderActivities();
