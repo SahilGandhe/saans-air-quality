@@ -4,6 +4,29 @@
 
 Saans (साँस, "breath") is a GenAI-powered assistant that helps families and communities navigate severe winter smog and urban air pollution. It suggests low-emission daily routines, indoor air-quality hacks and sustainable alternatives tailored to the user's location and lifestyle — and every suggestion explains the **direct impact** of the choice, in numbers.
 
+## Chosen vertical
+
+**Urban Air Quality Assistant**, for families and communities in Indian cities during severe winter smog. The persona is a household deciding, hour by hour, when and how to step outside: parents with kids, elderly relatives, people with asthma, outdoor workers and fitness enthusiasts.
+
+## Approach and logic
+
+1. **Measure**: pull hourly pollutant concentrations for the user's exact place and convert them to India's official CPCB National AQI (sub-index per pollutant, the maximum wins, and the dominant pollutant is reported).
+2. **Decide from context**: the same hourly curve plus the household profile drives every decision. Best and worst hours come from the next 24 hours. Plan My Day scores each activity against the PM2.5 at its scheduled hour versus the cleanest available hour, and moves it to the cleanest slot that avoids clashes.
+3. **Explain with numbers**: every suggestion states its direct impact (micrograms of PM2.5 avoided, kg of CO2 saved).
+4. **Reason with AI, safely**: Ask Saans sends the live context (AQI, pollutants, hourly curve, household profile) to Google Gemini. If the model is unavailable, a deterministic expert engine answers from the same live data, so the app never dead-ends.
+
+## How it works
+
+The browser app (vanilla JS, no build step) calls a small zero-dependency Node.js server. The server fetches and caches live air-quality data, computes the CPCB AQI, serves the JSON API and relays chat requests to Gemini with the API key kept server-side. See Architecture and API below.
+
+## Assumptions
+
+- Concentrations come from the Open-Meteo CAMS model (satellite and model based), so values can differ from a nearby ground sensor.
+- AQI is computed with CPCB breakpoints from the pollutant concentrations as returned, using the hourly values as the closest available short-term average.
+- Plan My Day shifts only the activities the user picks. Fixed commitments such as school or office hours are never moved.
+- Exposure savings are estimates based on the hourly PM2.5 curve, not personal medical advice.
+- The community pledge wall is a lightweight in-memory counter, not an account system.
+
 ## Brand identity
 
 Official brand assets live in `public/brand/`:
@@ -30,7 +53,7 @@ Palette: layered teals `#8ACCA9 -> #1B5959` (breath mint to deep teal), tile `#1
 |---|---|---|
 | Pollutant concentrations & forecasts | Open-Meteo Air Quality API (CAMS satellite/model data) | Free, keyless |
 | City search / reverse geocode | Open-Meteo Geocoding · BigDataCloud | Free, keyless |
-| Assistant | Google Gemini 2.0 Flash (AI Studio free tier) | Free |
+| Assistant | Google Gemini Flash (`gemini-flash-latest`, AI Studio free tier) | Free |
 
 ## Architecture
 
