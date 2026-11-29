@@ -86,7 +86,7 @@ test/              node:test unit + API tests (26 tests)
 - **Validation is pure and tested**: coordinate parsing, chat-context whitelisting and pledge summaries live in `lib/validate.js` with no I/O, so they are covered by unit tests.
 - **No magic numbers**: limits, caps and timeouts are named constants in `lib/config.js`.
 - **Documented**: every function in `server.js`, `lib/` and `public/app.js` has a JSDoc comment; files start with a header describing their role.
-- **Tooling**: `.editorconfig` and `eslint.config.js` define the style (2 spaces, LF, single quotes, strict mode). The app itself keeps zero runtime or build dependencies.
+- **Zero dependencies**: the app has no runtime or build dependencies.
 - **Resilience by design**: the AI layer always has a deterministic fallback, and data fetching has timeouts and a short cache.
 
 ## Security
@@ -126,7 +126,6 @@ Semantic landmarks, ARIA tabs/radiogroups/listboxes, keyboard-operable modals an
 node server.js          # http://localhost:3000
 GEMINI_API_KEY=… node server.js   # enables the Gemini assistant
 npm test                # 26 unit + API tests
-npm run lint            # ESLint via npx (no install needed in the app)
 npm run check           # syntax check of server and frontend
 ```
 

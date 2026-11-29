@@ -122,6 +122,17 @@ async function readJsonBody(req) {
   return JSON.parse(await readBody(req));
 }
 
+/**
+ * Parse the JSON body, or send the 400 reply itself.
+ * @param {http.IncomingMessage} req
+ * @param {http.ServerResponse} res
+ * @returns {Promise<any>} Body, or undefined when the reply was already sent.
+ */
+async function readJsonBodyOrReply(req, res) {
+  try { return await readJsonBody(req); }
+  catch { sendJson(res, 400, { error: 'invalid body' }); return undefined; }
+}
+
 // Tiny fixed-window rate limiter (per key), kept in memory.
 const buckets = new Map();
 
@@ -243,9 +254,8 @@ async function handleAqi(req, res, url) {
 /** Ask Saans: Gemini first, deterministic expert engine as the fallback. */
 async function handleChat(req, res) {
   if (rejectIfRateLimited(req, res, config.RATE_LIMITS.chat, MSG_RATE_CHAT)) return;
-  let body;
-  try { body = await readJsonBody(req); }
-  catch { return sendJson(res, 400, { error: 'invalid body' }); }
+  const body = await readJsonBodyOrReply(req, res);
+  if (body === undefined) return;
   const message = clampStr(body.message, config.LIMITS.chatMessage).trim();
   if (!message) return sendJson(res, 400, { error: 'empty message' });
 
@@ -265,9 +275,8 @@ async function handlePledges(req, res) {
 /** Record one pledge (validated type, sanitised city). */
 async function handlePledge(req, res) {
   if (rejectIfRateLimited(req, res, config.RATE_LIMITS.pledge, MSG_RATE_PLEDGE)) return;
-  let body;
-  try { body = await readJsonBody(req); }
-  catch { return sendJson(res, 400, { error: 'invalid body' }); }
+  const body = await readJsonBodyOrReply(req, res);
+  if (body === undefined) return;
   const pledgeId = clampStr(body.pledgeId, config.LIMITS.pledgeId);
   if (!config.PLEDGE_TYPES.includes(pledgeId)) return sendJson(res, 400, { error: 'unknown pledge' });
   const store = loadPledges();
@@ -297,6 +306,12 @@ const routes = {
 // 5. Static file serving
 // ---------------------------------------------------------------------------
 
+/** Plain-text 404 reply. */
+function sendNotFound(res) {
+  res.writeHead(404);
+  res.end('not found');
+}
+
 /**
  * Cache-Control value for a file extension.
  * @param {string} ext Lower-case extension including the dot.
@@ -323,12 +338,12 @@ function serveStatic(req, res, pathname) {
       // SPA fallback: unknown non-file paths render the app shell
       if (!path.extname(abs)) {
         return fs.readFile(path.join(PUBLIC_DIR, 'index.html'), (e2, html) => {
-          if (e2) { res.writeHead(404); return res.end('not found'); }
+          if (e2) return sendNotFound(res);
           res.writeHead(200, { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-cache' });
           res.end(html);
         });
       }
-      res.writeHead(404); return res.end('not found');
+      return sendNotFound(res);
     }
     const ext = path.extname(abs).toLowerCase();
     const lastMod = st.mtime.toUTCString();
@@ -338,7 +353,7 @@ function serveStatic(req, res, pathname) {
       return res.end();
     }
     fs.readFile(abs, (err, data) => {
-      if (err) { res.writeHead(404); return res.end('not found'); }
+      if (err) return sendNotFound(res);
       res.writeHead(200, {
         'Content-Type': MIME[ext] || 'application/octet-stream',
         'Cache-Control': cacheControl(ext),
