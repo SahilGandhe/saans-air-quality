@@ -229,8 +229,8 @@ async function handleGeocode(req, res, url) {
   if (rejectIfRateLimited(req, res, config.RATE_LIMITS.get, MSG_RATE_GET)) return;
   const q = clampStr(url.searchParams.get('q'), config.LIMITS.geocodeQuery).trim();
   if (q.length < 2) return sendJson(res, 400, { error: 'query too short' });
-  const results = await geocode(q);
-  sendJson(res, 200, { results });
+  const found = await geocode(q);
+  sendJson(res, 200, found);
 }
 
 /** Reverse geocode a GPS fix into a place name. */
