@@ -82,6 +82,9 @@ body {
   max-width: 200px;
 }
 .location-pill span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.location-pill .loc-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.location-pill .loc-pin { color: var(--muted); font-size: 0.72rem; }
+.location-pill .loc-pin:empty { display: none; }
 .location-pill:hover { border-color: var(--aq-color); }
 .topnav ~ .location-pill { margin-left: 10px; }
 
@@ -289,7 +292,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .tabbar { display: none; }
   .app-shell { padding-bottom: 40px; }
   .hero-grid { grid-template-columns: 1.2fr 1fr; }
-  .location-pill { max-width: 260px; }
+  .location-pill { max-width: 280px; }
+  .location-pill .loc-text { flex-direction: row; align-items: baseline; gap: 6px; }
 }
 @media (max-width: 560px) {
   .hero-card { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; }

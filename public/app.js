@@ -175,11 +175,37 @@ $('#city-search').addEventListener('input', e => {
         li.innerHTML = `${escapeHtml(r.name)}<span class="c-region">${escapeHtml([r.district, r.region, r.country].filter(Boolean).join(', '))}</span>`;
         li.addEventListener('click', async () => { await setPlace(r); closeModal(); $('#city-search').value = ''; ul.innerHTML = ''; });
         ul.appendChild(li);
+        fillPincode(r, li);
       }
       if (!results.length) ul.innerHTML = `<li>${escapeHtml(notice || 'No matching city found')}</li>`;
     } catch { /* keep old results */ }
   }, 300);
 });
+
+/**
+ * Look up a place's pincode (shown only when the data source has one).
+ * @param {{lat: number, lon: number}} r
+ * @returns {Promise<string>}
+ */
+async function fetchPincode(r) {
+  try {
+    const d = await api(`/api/pincode?lat=${r.lat}&lon=${r.lon}`);
+    return /^\d{6}$/.test(d.pincode || '') ? d.pincode : '';
+  } catch { return ''; }
+}
+
+/**
+ * Add the pincode to a search row once it arrives; the row works without it.
+ * @param {object} r Search result (gets .pincode when found).
+ * @param {HTMLElement} li
+ */
+async function fillPincode(r, li) {
+  const pin = await fetchPincode(r);
+  if (!pin) return;
+  r.pincode = pin;
+  const span = li.querySelector('.c-region');
+  if (span) span.textContent += ` \u00b7 PIN ${pin}`;
+}
 
 /**
  * Escape text for safe insertion into HTML.
@@ -195,8 +221,23 @@ function escapeHtml(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&':
 async function setPlace(place) {
   state.place = place;
   localStorage.setItem('saans-place', JSON.stringify(place));
-  $('#location-name').textContent = place.region && place.region !== place.name ? `${place.name}, ${place.region}` : place.name;
+  setPill(place);
+  if (!place.pincode) {
+    const wanted = place;
+    fetchPincode(place).then(pin => {
+      if (!pin || state.place !== wanted) return;
+      wanted.pincode = pin;
+      localStorage.setItem('saans-place', JSON.stringify(wanted));
+      setPill(wanted);
+    });
+  }
   await refreshAqi();
+}
+
+/** Render the location pill: "Name, State" plus the pincode when known. @param {object} place */
+function setPill(place) {
+  $('#location-name').textContent = place.region && place.region !== place.name ? `${place.name}, ${place.region}` : place.name;
+  $('#location-pin').textContent = place.pincode ? `PIN ${place.pincode}` : '';
 }
 
 /* ---------------- AQI load + render ---------------- */
