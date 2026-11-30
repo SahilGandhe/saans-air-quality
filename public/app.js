@@ -188,6 +188,7 @@ $('#city-search').addEventListener('input', e => {
  * @returns {Promise<string>}
  */
 async function fetchPincode(r) {
+  if (/^\d{6}$/.test(r.pincode || '')) return r.pincode;
   try {
     const d = await api(`/api/pincode?lat=${r.lat}&lon=${r.lon}`);
     return /^\d{6}$/.test(d.pincode || '') ? d.pincode : '';
