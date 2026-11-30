@@ -165,18 +165,18 @@ $('#city-search').addEventListener('input', e => {
   if (q.length < 2) { $('#city-results').innerHTML = ''; return; }
   searchTimer = setTimeout(async () => {
     try {
-      const { results } = await api(`/api/geocode?q=${encodeURIComponent(q)}`);
+      const { results, notice } = await api(`/api/geocode?q=${encodeURIComponent(q)}`);
       const ul = $('#city-results');
       ul.innerHTML = '';
       ul.scrollTop = 0;
       for (const r of results) {
         const li = document.createElement('li');
         li.setAttribute('role', 'option');
-        li.innerHTML = `${escapeHtml(r.name)}<span class="c-region">${escapeHtml([r.region, r.country].filter(Boolean).join(', '))}</span>`;
+        li.innerHTML = `${escapeHtml(r.name)}<span class="c-region">${escapeHtml([r.district, r.region, r.country].filter(Boolean).join(', '))}</span>`;
         li.addEventListener('click', async () => { await setPlace(r); closeModal(); $('#city-search').value = ''; ul.innerHTML = ''; });
         ul.appendChild(li);
       }
-      if (!results.length) ul.innerHTML = '<li>No matching city found</li>';
+      if (!results.length) ul.innerHTML = `<li>${escapeHtml(notice || 'No matching city found')}</li>`;
     } catch { /* keep old results */ }
   }, 300);
 });
@@ -195,7 +195,7 @@ function escapeHtml(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&':
 async function setPlace(place) {
   state.place = place;
   localStorage.setItem('saans-place', JSON.stringify(place));
-  $('#location-name').textContent = place.name;
+  $('#location-name').textContent = place.region && place.region !== place.name ? `${place.name}, ${place.region}` : place.name;
   await refreshAqi();
 }
 
