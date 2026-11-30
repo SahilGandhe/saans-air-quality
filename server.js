@@ -19,7 +19,7 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { geocode, reverseGeocode, getAirQuality } = require('./lib/aqi');
+const { geocode, pincodeFor, reverseGeocode, getAirQuality } = require('./lib/aqi');
 const { askGemini } = require('./lib/gemini');
 const { expertReply } = require('./lib/expert');
 const config = require('./lib/config');
@@ -233,6 +233,14 @@ async function handleGeocode(req, res, url) {
   sendJson(res, 200, found);
 }
 
+/** Pincode for a point; empty string when the source has none. */
+async function handlePincode(req, res, url) {
+  if (rejectIfRateLimited(req, res, config.RATE_LIMITS.get, MSG_RATE_GET)) return;
+  const coords = parseCoordinates(url.searchParams);
+  if (!coords) return sendJson(res, 400, { error: 'invalid coordinates' });
+  sendJson(res, 200, { pincode: await pincodeFor(coords.lat, coords.lon) });
+}
+
 /** Reverse geocode a GPS fix into a place name. */
 async function handleReverse(req, res, url) {
   if (rejectIfRateLimited(req, res, config.RATE_LIMITS.get, MSG_RATE_GET)) return;
@@ -296,6 +304,7 @@ const routes = {
   'GET /api/health': handleHealth,
   'GET /api/geocode': handleGeocode,
   'GET /api/reverse': handleReverse,
+  'GET /api/pincode': handlePincode,
   'GET /api/aqi': handleAqi,
   'POST /api/chat': handleChat,
   'GET /api/pledges': handlePledges,
